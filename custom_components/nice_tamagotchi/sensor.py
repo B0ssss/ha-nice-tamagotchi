@@ -71,6 +71,10 @@ class PetSensor(SensorEntity):
             "weight": round(pet.weight, 2),
             "sleeping": pet.sleeping,
             "sick": pet.sick,
+            "energy": round(pet.energy, 1),
+            "light_on": pet.light_on,
+            "bag": pet.bag,
+            "trick_at": pet.trick_at,
             "dirty": pet.dirty,
             "stage_ends_at": (
                 datetime.fromtimestamp(pet.deadline, UTC).isoformat()

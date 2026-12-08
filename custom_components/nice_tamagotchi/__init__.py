@@ -14,6 +14,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, FRONTEND_URL
 from .game import Pet
@@ -55,7 +56,7 @@ class PetRuntime:
             if action == "new_egg":
                 updated = Pet.hatch_egg(now)
             else:
-                updated.care(action)
+                updated.care(action, dt_util.now().date().isoformat())
             await self.store.async_save(asdict(updated))
             self.pet = updated
             async_dispatcher_send(self.hass, self.signal)

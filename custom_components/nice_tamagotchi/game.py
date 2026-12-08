@@ -1,7 +1,8 @@
 """Virtual pet rules, independent of Home Assistant."""
 
+from datetime import UTC, datetime
 from dataclasses import dataclass, field
-from random import choice, uniform
+from random import choice, random, uniform
 
 HOUR = 3600
 DAY = 24 * HOUR
@@ -31,8 +32,8 @@ def stat(value):
 
 
 LABELS = dict(hunger="Hunger", happiness="Glück", life="Leben",
-              discipline="Disziplin", weight="Gewicht")
-ACTION_NAMES = dict(feed="Gefüttert", snack="Snack", play="Gespielt", clean="Kot entfernt",
+              discipline="Disziplin", weight="Gewicht", energy="Energie")
+ACTION_NAMES = dict(feed="Gefüttert", snack="Snack", play="Gespielt", clean="Aufgeräumt",
                     medicine="Medizin", learn="Gelernt", light="Licht gewechselt")
 HUNGER_RATE = (0, 2, 1.5, 1.5, 1, 1, 0)
 
@@ -58,6 +59,45 @@ class Pet:
     ill: bool = False
     dirty_due: float | None = None
     forgetting_left: float = 10 * HOUR
+
+    energy: float = 10
+    light_on: bool = True
+    rested_at: float | None = None
+    bag: bool = False
+    packing_left: float | None = None
+    last_play_day: str = ""
+    trick_at: float | None = None
+
+    def __post_init__(self):
+        if self.sleeping and self.rested_at is None:
+            # Previously only switching the light off could initiate sleep.
+            self.light_on = False
+            self.rested_at = self.updated_at + 2 * HOUR
+
+    def sleep(self):
+        if not self.sleeping:
+            self.sleeping = True
+            self.rested_at = self.updated_at + 2 * HOUR
+            self.record("Eingeschlafen")
+
+    def finish_rest(self):
+        if self.sleeping and self.updated_at >= self.rested_at:
+            before = self.snapshot()
+            self.energy = 10
+            if self.light_on:
+                self.sleeping = False
+                self.rested_at = None
+                self.record("Aufgewacht", before)
+            elif before["energy"] != 10:
+                self.record("Ausgeschlafen", before)
+
+    def illness(self, reason):
+        before = self.snapshot()
+        if not self.ill:
+            self.life = stat(self.life - 3)
+            self.energy = min(self.energy, 2)
+        self.ill = True
+        self.record(reason, before)
 
     def snapshot(self):
         return {key: getattr(self, key) for key in LABELS}
@@ -105,7 +145,7 @@ class Pet:
         actions = ["feed", "snack", "play", "light"]
         if self.happiness >= 3 and self.weight < 10 and self.discipline < 10:
             actions.append("learn")
-        if self.dirty:
+        if self.dirty or self.bag:
             actions.append("clean")
         if self.sick:
             actions.append("medicine")
@@ -125,6 +165,9 @@ class Pet:
                 self.sleeping = False
                 self.dirty = False
                 self.digestion_left = None
+                self.bag = False
+                self.packing_left = None
+                self.rested_at = None
                 self.life = 0
                 self.dirty_due = None
             else:
@@ -140,7 +183,15 @@ class Pet:
             end = until
             if self.dirty_due is not None:
                 end = min(end, self.dirty_due)
+            if self.sleeping and self.rested_at > self.updated_at:
+                end = min(end, self.rested_at)
             if self.active:
+                end = min(end, self.updated_at + self.energy * 2 * HOUR)
+                if self.life > 4 and not self.ill:
+                    hours_to_sickness = self.hunger / HUNGER_RATE[self.stage] + (self.life - 4) * 2
+                    end = min(end, self.updated_at + hours_to_sickness * HOUR)
+                if self.packing_left is not None:
+                    end = min(end, self.updated_at + self.packing_left)
                 end = min(end, (self.updated_at // HOUR + 1) * HOUR)
                 if self.discipline:
                     end = min(end, self.updated_at + self.forgetting_left)
@@ -151,35 +202,56 @@ class Pet:
             if self.active:
                 before = self.snapshot()
                 hours = elapsed / HOUR
+                hungry_hours = max(0, hours - self.hunger / HUNGER_RATE[self.stage])
+                self.energy = stat(self.energy - 0.5 * hours)
                 self.hunger = stat(self.hunger - HUNGER_RATE[self.stage] * hours)
                 self.happiness = stat(self.happiness - 0.5 * hours)
-                self.life = stat(self.life - hours)
+                self.life = stat(self.life - 0.5 * hungry_hours)
+                if before["life"] > 4 and self.life <= 4.000000001 and not self.ill:
+                    self.life = 4
+                    self.energy = min(self.energy, 2)
                 if self.discipline:
                     self.forgetting_left -= elapsed
                     if self.forgetting_left < 0.000001:
                         self.discipline -= 1
                         self.forgetting_left = 10 * HOUR
                 self.record("Zeit", before)
+                if self.packing_left is not None:
+                    self.packing_left -= elapsed
+                    if self.packing_left < 0.000001:
+                        self.packing_left = None
+                        self.dirty_due = None
+                        self.dirty = False
+                        self.bag = True
+                        self.record("Kot selbst eingepackt")
                 if self.digestion_left is not None:
                     self.digestion_left -= elapsed
                     if self.digestion_left < 0.000001:
                         self.dirty = True
                         self.digestion_left = None
                         self.dirty_due = end + uniform(5, 6) * HOUR
+                        chance = 0.5 if self.discipline >= 8 else 0.25 if self.discipline >= 5 else 0
+                        if chance and random() < chance:
+                            self.packing_left = HOUR
                         self.record("Kot abgesetzt")
+                if self.energy < 0.000001:
+                    self.energy = 0
+                    self.sleep()
             if self.dirty_due is not None and end >= self.dirty_due:
-                self.ill = True
+                self.illness("Krank durch Kot")
                 self.dirty_due = None
-                self.record("Krank durch Kot")
+            self.finish_rest()
 
-    def care(self, action):
+    def care(self, action, local_day=None):
         """Apply one available action."""
         if action not in self.available_actions:
             raise ValueError(f"Unavailable care action: {action}")
         before = self.snapshot()
+        event = ACTION_NAMES[action]
+        was_sick = self.sick
         if action in ("feed", "snack"):
-            self.weight += 1
-            if not self.dirty and self.digestion_left is None:
+            self.weight = round(self.weight + (0.1 if action == "feed" else 0.25), 10)
+            if not (self.dirty or self.bag) and self.digestion_left is None:
                 self.digestion_left = 2 * HOUR
         match action:
             case "feed":
@@ -189,13 +261,22 @@ class Pet:
                 self.happiness = stat(self.happiness + 2)
                 self.life = stat(self.life - 1)
             case "play":
-                self.happiness = stat(self.happiness + 2)
+                day = local_day or datetime.fromtimestamp(self.updated_at, UTC).date().isoformat()
+                trick = self.discipline >= 6 and self.last_play_day != day
+                self.last_play_day = day
+                if trick:
+                    self.trick_at = self.updated_at
+                    event = "Trick gezeigt"
+                self.happiness = stat(self.happiness + (3 if trick else 2))
                 self.weight *= 0.95
             case "clean":
+                event = "Mülltüte entsorgt" if self.bag else "Haufen entfernt"
+                self.bag = False
+                self.packing_left = None
                 self.dirty = False
                 self.dirty_due = None
             case "medicine":
-                self.life = stat(self.life + 2)
+                self.life = stat(self.life + (3 if self.discipline >= 8 else 2))
                 self.ill = False
                 if self.dirty and self.dirty_due is None:
                     self.dirty_due = self.updated_at + uniform(5, 6) * HOUR
@@ -204,9 +285,21 @@ class Pet:
                 self.happiness = stat(self.happiness - choice((1, 2)))
                 self.lessons = [t for t in self.lessons if t > self.updated_at - HOUR] + [self.updated_at]
                 if len(self.lessons) >= 3:
-                    self.ill = True
                     self.lessons = []
-                    self.record("Krank durch zu viel Lernen")
+                    self.illness("Krank durch zu viel Lernen")
+                    before["life"] = self.life
+                    before["energy"] = self.energy
             case "light":
-                self.sleeping = not self.sleeping
-        self.record(ACTION_NAMES[action], before)
+                self.light_on = not self.light_on
+                if self.light_on:
+                    self.finish_rest()
+                else:
+                    self.sleep()
+                return
+        if action in ("play", "learn"):
+            self.energy = stat(self.energy - 0.5)
+        if not was_sick and self.sick:
+            self.energy = min(self.energy, 2)
+        self.record(event, before)
+        if self.energy == 0:
+            self.sleep()

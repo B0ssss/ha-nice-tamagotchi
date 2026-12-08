@@ -6,13 +6,14 @@ const ACTIONS = {
   feed: ["mdi:food-apple", "Füttern"],
   snack: ["mdi:cookie", "Snack geben"],
   play: ["mdi:ball", "Spielen"],
-  clean: ["mdi:broom", "Kot entfernen"],
+  clean: ["mdi:broom", "Aufräumen"],
   medicine: ["mdi:medical-bag", "Medizin geben"],
   learn: ["mdi:book-open-page-variant", "Lernen"],
   light: ["mdi:lightbulb", "Licht aus"],
   new_egg: ["mdi:egg-outline", "Neues Ei"],
 };
 const STATS = [
+  ["energy", "Energie", "#e7a12d"],
   ["hunger", "Hunger", "#cf751c"], ["happiness", "Glück", "#b74782"],
   ["life", "Leben", "#2f9171"], ["discipline", "Disziplin", "#547bd1"],
 ];
@@ -309,7 +310,7 @@ class NiceTamagotchiCard extends HTMLElement {
     const stage = available ? entity.state : "egg";
     const sleep = Boolean(attributes.sleeping);
     const status = [
-      !this.detail && STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "Kot",
+      !this.detail && STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
     ].filter(Boolean);
     this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
@@ -317,13 +318,30 @@ class NiceTamagotchiCard extends HTMLElement {
       [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
     const canvas = this.elements.canvas;
     const weather = weatherForPet(this.homeAssistant?.states ?? {}, attributes.environment_entities);
-    const spriteKey = [stage, sleep, weather.scarf, weather.dark, weather.umbrella].join(":");
+    const spriteKey = [stage, sleep, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
       canvas.dataset.stage = stage;
       paintPet(canvas, stage, sleep, this.minimal);
       paintWeather(canvas, stage, weather);
+      if (attributes.dirty || attributes.bag) {
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = attributes.bag ? "#3d6261" : "#805437";
+        ctx.fillRect(25, 18, 6, 3);
+        ctx.fillRect(26, 16, 4, 2);
+        ctx.fillRect(27, 14, 2, 2);
+        if (attributes.bag) {
+          ctx.fillStyle = "#e7c56e";
+          ctx.fillRect(26, 15, 4, 1);
+        }
+      }
     }
+    if (this.lastTrick != null && attributes.trick_at && this.lastTrick !== attributes.trick_at &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      canvas.animate([{transform:"translateY(0)"}, {transform:"translateY(-8px) rotate(8deg)"},
+        {transform:"translateY(0)"}], {duration:550});
+    }
+    if (available) this.lastTrick = attributes.trick_at || 0;
     canvas.classList.toggle("awake", available && !sleep && stage !== "ended");
     if (!this.detail) return;
     const log = this.shadowRoot.querySelector(".debug ol");
@@ -355,8 +373,12 @@ class NiceTamagotchiCard extends HTMLElement {
         || !attributes.available_actions?.includes(action)
         || !this.homeAssistant.states[this.buttonEntity(action)];
       if (action === "light") {
-        button.querySelector("span").textContent = sleep ? "Licht an" : "Licht aus";
+        button.querySelector("span").textContent = (attributes.light_on ?? !sleep) ? "Licht aus" : "Licht an";
       }
+      const label = button.querySelector("span");
+      label.hidden = this.config.button_labels === false;
+      button.title = label.textContent;
+      button.setAttribute("aria-label", label.textContent);
     }
   }
 
@@ -408,6 +430,7 @@ class NiceTamagotchiEditor extends HTMLElement {
           <label><input data-setting="show_state" type="checkbox">Zustand anzeigen</label>
         </div>
       </div>
+      <label id="labels-field"><input data-setting="button_labels" type="checkbox">Namen neben den Pflege-Symbolen anzeigen</label>
       <label id="debug-field"><input data-setting="debug" type="checkbox">Debug-Protokoll anzeigen</label>
       <label>Klickaktion<select id="action"><option value="navigate">Link oder Bubble-Popup öffnen</option><option value="none">Keine Aktion</option></select></label>
       <label>Ziel (Popup-Hash oder Dashboard-Pfad)<input id="path" placeholder="#tamagotchi"></label>`;
@@ -433,6 +456,7 @@ class NiceTamagotchiEditor extends HTMLElement {
   setConfig(config) {
     this.config = config;
     this.mode.value = config.mode ?? "compact";
+    this.shadowRoot.querySelector("#labels-field").hidden = this.mode.value !== "detail";
     this.shadowRoot.querySelector("#debug-field").hidden = this.mode.value !== "detail";
     this.shadowRoot.querySelector("#compact-fields").hidden = this.mode.value !== "compact";
     for (const control of this.settings) {

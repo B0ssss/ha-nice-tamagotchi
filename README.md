@@ -39,16 +39,16 @@ Die Dauer wird beim Eintritt in jede Phase aus dem Zeitbereich gezogen und gespe
 | Erwachsen | 13 bis 17 Tage |
 | Opa | 4 bis 6 Tage |
 
-Hunger, Glück und Leben starten bei 10, Disziplin bei 0 und Gewicht bei 1. Ein höherer Hungerwert steht für ein satteres Haustier. Die vier Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
+Hunger, Glück und Leben starten bei 10, Disziplin bei 0 und Gewicht bei 1. Ein höherer Hungerwert steht für ein satteres Haustier. Die fünf Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
 
 ### Werteverlust und Verdauung
 
-| Phase oder Vorgang | Hunger pro Wachstunde | Glück pro Wachstunde | Leben pro Wachstunde | Disziplin |
+| Phase oder Vorgang | Hunger pro Wachstunde | Glück pro Wachstunde | Leben pro Wachstunde bei leerem Hunger | Disziplin |
 | --- | ---: | ---: | ---: | --- |
 | Ei | 0 | 0 | 0 | 0 |
-| Baby | −2 | −0,5 | −1 | −1 je 10 Wachstunden bei vorhandener Disziplin |
-| Kind und Teenager | −1,5 | −0,5 | −1 | wie beim Baby |
-| Erwachsen und Opa | −1 | −0,5 | −1 | wie beim Baby |
+| Baby | −2 | −0,5 | −0,5 | −1 je 10 Wachstunden bei vorhandener Disziplin |
+| Kind und Teenager | −1,5 | −0,5 | −0,5 | wie beim Baby |
+| Erwachsen und Opa | −1 | −0,5 | −0,5 | wie beim Baby |
 | Schlaf | 0 | 0 | 0 | kein Verlust |
 
 | Vorgang | Zeitpunkt |
@@ -61,14 +61,29 @@ Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verst
 
 | Aktion | Wirkung |
 | --- | --- |
-| Füttern | Hunger +2, Gewicht +1 |
-| Snack geben | Hunger +1, Glück +2, Leben −1, Gewicht +1 |
+| Füttern | Hunger +2, Gewicht +0,1 kg |
+| Snack geben | Hunger +1, Glück +2, Leben −1, Gewicht +0,25 kg |
 | Spielen | Glück +2, Gewicht −5 % |
-| Kot entfernen | Entfernt liegenden Kot. |
+| Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. |
 | Medizin geben | Bei Krankheit Leben +2. Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
 | Lernen | Disziplin +1, Glück zufällig −1 oder −2. Möglich bei mindestens 3 Glück, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
-| Licht an oder aus | Licht aus legt das Haustier schlafen. Licht an weckt es. |
+| Licht an oder aus | Licht aus legt das Haustier schlafen. Mit Licht an wacht es frühestens nach zwei Stunden auf. |
 | Neues Ei | Startet nach der Opa-Phase einen neuen Lebenszyklus. |
+
+### Energie und Disziplin-Vorteile
+
+Energie startet bei 10. Das wache Tier verbraucht 0,5 Energie pro Stunde sowie je 0,5 beim Spielen oder Lernen. Bei 0 schläft es automatisch. Nach zwei Stunden ist es wieder vollständig erholt. Bei eingeschaltetem Licht wacht es dann selbst auf, bei ausgeschaltetem Licht schläft es bis zum Einschalten weiter.
+
+Bei gefülltem Hunger bleibt das Leben im Alltag stabil. Bei leerem Hunger verliert das wache Tier 0,5 Leben pro Stunde. Beim Ausbruch einer Krankheit durch Kot oder Überlernen verliert es einmalig 3 Leben. Krankwerden senkt die Energie auf höchstens 2.
+
+| Disziplin | Vorteil |
+| --- | --- |
+| 5–7 | Pro neuem Haufen 25 % Chance, ihn nach einer Wachstunde selbst in eine Mülltüte zu packen. |
+| 8–10 | 50 % Chance aufs Selbstaufräumen. Die Tüte ist hygienisch und wartet auf **Aufräumen**. |
+| Ab 6 | Beim ersten Spiel des Tages (Home-Assistant-Zeitzone) zeigt das Tier einen Hüpfer und bekommt +3 Glück. |
+| Ab 8 | Medizin gibt +3 Leben bis maximal 10. |
+
+Im Editor der Detailkarte blendet **Namen neben den Pflege-Symbolen anzeigen** die Beschriftung ein oder aus. Die Symbolansicht bietet Tooltips.
 
 ## Entwicklung
 
