@@ -39,7 +39,7 @@ Die Dauer wird beim Eintritt in jede Phase aus dem Zeitbereich gezogen und gespe
 | Erwachsen | 13 bis 17 Tage |
 | Opa | 4 bis 6 Tage |
 
-Hunger, Glück und Leben starten bei 10, Disziplin bei 0 und Gewicht bei 1. Ein höherer Hungerwert steht für ein satteres Haustier. Die fünf Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
+Hunger, Glück, Leben und Energie starten bei 10, die Disziplin bei 0 und das Gewicht bei 1 kg. Ein höherer Hungerwert steht für ein satteres Haustier. Die fünf Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
 
 ### Werteverlust und Verdauung
 
@@ -59,16 +59,34 @@ Hunger, Glück und Leben starten bei 10, Disziplin bei 0 und Gewicht bei 1. Ein 
 
 Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verstrichene Zeit nachgerechnet. Im Editor der Detailkarte aktiviert **Debug-Protokoll anzeigen** eine ausklappbare Liste der letzten zehn Ereignisse. Laufende Wertverluste innerhalb derselben Uhrstunde werden zwischen Pflegeaktionen zusammengefasst.
 
+### Aktionen
+
 | Aktion | Wirkung |
 | --- | --- |
 | Füttern | Hunger +2, Gewicht +0,1 kg |
-| Snack geben | Hunger +1, Glück +2, Leben −1, Gewicht +0,25 kg |
-| Spielen | Glück +2, Gewicht −5 % |
+| Snack geben | Hunger +1, Glück +2, Gewicht +0,3 kg. Leben bleibt gleich. |
+| Spielen | Glück +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie. |
 | Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. |
-| Medizin geben | Bei Krankheit Leben +2. Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
-| Lernen | Disziplin +1, Glück zufällig −1 oder −2. Möglich bei mindestens 3 Glück, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
-| Licht an oder aus | Licht aus legt das Haustier schlafen. Mit Licht an wacht es frühestens nach zwei Stunden auf. |
+| Medizin geben | Bei Krankheit Leben +2, ab Disziplin 8 Leben +3 (maximal 10). Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
+| Lernen | Disziplin +1, Energie −0,5, Glück zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glück, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
+| Licht an oder aus | Licht aus legt das Haustier schlafen. Mit Licht an wacht es frühestens nach zwei Stunden auf. Nach erholsamem Schlaf kann es beim Aufwachen 1 Leben zurückgewinnen. |
 | Neues Ei | Startet nach der Opa-Phase einen neuen Lebenszyklus. |
+
+### Erholsamer Schlaf
+
+Geht das Tier mit mindestens **5 von 10 Hungerpunkten** schlafen und schläft **6 Stunden ohne Unterbrechung**, erhält es beim Aufwachen **+1 Leben**. Dafür muss es beim Aufwachen gesund sein. Der Bonus erhöht das Leben auf höchstens 10. Zwischen zwei erhaltenen Boni müssen mindestens 24 Stunden liegen. Für eine lange Nacht kannst du das Licht ausschalten und es morgens wieder einschalten.
+
+### Gewicht
+
+Das Tier schlüpft mit **1 kg**. Jede Mahlzeit erhöht sein Gewicht um **0,1 kg**, jeder Snack um **0,3 kg**. Beim Spielen verliert es **5 % seines aktuellen Gewichts**. Ab **10 kg** ist Lernen gesperrt. Sobald das Gewicht wieder unter 10 kg liegt, kann es bei ausreichend Energie und Glück sowie Disziplin unter 10 wieder lernen.
+
+Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier am dünnsten, bei **10 kg** am dicksten. Außerhalb dieses Bereichs bleibt die Figur an der jeweiligen Darstellungsgrenze. Das tatsächliche Gewicht siehst du in der Detailkarte.
+
+### Signale im Widget
+
+- Ein **Fieberthermometer im Mund** zeigt Krankheit an.
+- **Geschlossene Augen und drei schwebende Z** zeigen an, dass das Tier schläft.
+- Ein **Buch in der Hand** bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
 
 ### Energie und Disziplin-Vorteile
 

@@ -76,7 +76,7 @@ function paintWeather(canvas, stage, weather) {
   }
 }
 
-function paintPet(canvas, stage, sleeping, peeking) {
+function paintPet(canvas, stage, sleeping, peeking, weight) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 32, 32);
   const rect = (color, x, y, w, h) => {
@@ -106,13 +106,16 @@ function paintPet(canvas, stage, sleeping, peeking) {
   const [body, face] = PALETTES[stage] ?? PALETTES.baby;
   const top = stage === "baby" ? 11 : 9;
   const ear = stage === "baby" ? 9 : 5;
-  rect(outline, 7, top, 18, 15);
+  // Scale around the centre and snap edges to the pixel grid.
+  const scale = 0.68 + (Math.max(1, Math.min(10, weight)) - 1) * 0.08;
+  const edge = x => Math.round(16 + (x - 16) * scale);
+  rect(outline, edge(7), top, edge(25) - edge(7), 15);
   rect(outline, 9, top - 2, 14, 2);
   rect(outline, 9, ear, 5, top - ear);
   rect(outline, 18, ear, 5, top - ear);
   rect(body, 10, ear + 1, 3, top - ear);
   rect(body, 19, ear + 1, 3, top - ear);
-  rect(body, 8, top + 1, 16, 13);
+  rect(body, edge(7) + 1, top + 1, edge(25) - edge(7) - 2, 13);
   rect(face, 10, 13, 12, 8);
   rect(outline, 9, top + 15, 5, 2);
   rect(outline, 18, top + 15, 5, 2);
@@ -133,11 +136,30 @@ function paintPet(canvas, stage, sleeping, peeking) {
       rect("#d9798d", x + 2, 21, 2, 1);
     }
   }
-  if (sleeping) {
-    rect("#8972bc", 25, 4, 5, 1);
-    rect("#8972bc", 27, 5, 2, 1);
-    rect("#8972bc", 26, 6, 2, 1);
-    rect("#8972bc", 25, 7, 5, 1);
+
+}
+
+function paintCareItems(ctx, stage, sick, book, peeking) {
+  if (stage === "egg" || stage === "ended") return;
+  if (sick) {
+    // Glass stem, red column and bulb at the right corner of the mouth.
+    ctx.fillStyle = "#493747";
+    ctx.fillRect(16, 18, 9, 3);
+    ctx.fillStyle = "#fff3de";
+    ctx.fillRect(17, 19, 7, 1);
+    ctx.fillStyle = "#d43447";
+    ctx.fillRect(21, 19, 4, 1);
+    ctx.fillRect(24, 18, 2, 3);
+  }
+  if (book) {
+    const y = peeking ? 19 : 21;
+    ctx.fillStyle = "#443251";
+    ctx.fillRect(3, y, 10, 5);
+    ctx.fillStyle = "#fff1bd";
+    ctx.fillRect(4, y, 3, 3);
+    ctx.fillRect(8, y, 4, 3);
+    ctx.fillStyle = PALETTES[stage][1];
+    ctx.fillRect(11, y + 2, 3, 2);
   }
 }
 
@@ -185,7 +207,7 @@ class NiceTamagotchiCard extends HTMLElement {
   }
 
   build() {
-    const pet = '<canvas width="32" height="32" aria-hidden="true"></canvas>';
+    const pet = '<div class="sprite" aria-hidden="true"><canvas width="32" height="32"></canvas><i class="dream"><b>Z</b><b>Z</b><b>Z</b></i></div>';
     this.shadowRoot.innerHTML = `
       <style>
         [hidden] { display: none !important; }
@@ -194,15 +216,25 @@ class NiceTamagotchiCard extends HTMLElement {
           min-height: 48px; padding: 0 10px 0 6px; border: 0; background: none;
           cursor: pointer; color: var(--primary-text-color); font: inherit; text-align: left; }
         .compact:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px; }
-        .compact canvas { width: 36px; height: 36px; flex: 0 0 36px; }
+        .compact .sprite { width: 36px; height: 36px; flex: 0 0 36px; }
         .minimal { position:relative; overflow:hidden; }
-        .minimal canvas { position:absolute; left:50%; margin-left:-32px; width:64px; height:64px; bottom:-18px; }
-        .minimal canvas[data-stage="egg"] { bottom:-32px; }
+        .minimal .sprite { position:absolute; left:50%; margin-left:-32px; width:64px; height:64px; bottom:-18px; }
+        .minimal .sprite[data-stage="egg"] { bottom:-32px; }
         .compact .arrow { margin-left:auto; }
         .compact strong, .compact small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .compact span { min-width: 0; flex: 1; }
         small, .secondary { color: var(--secondary-text-color); }
-        canvas { image-rendering: pixelated; }
+        .sprite { position:relative; }
+        canvas { width:100%; height:100%; image-rendering:pixelated; }
+        .dream { display:none; position:absolute; inset:0; pointer-events:none; }
+        .sprite.asleep .dream { display:block; }
+        .dream b { position:absolute; left:3%; top:21%; color:#ac91e0; font: bold 9px monospace;
+          text-shadow:0 1px 1px #392d51; animation: drift 2.4s ease-in-out infinite alternate; }
+        .dream b:nth-child(2) { left:12%; top:9%; animation-delay:-.8s; }
+        .dream b:nth-child(3) { left:23%; top:0; animation-delay:-1.6s; }
+        .detail .dream b { font-size:16px; }
+        @keyframes drift { to { transform:translate(1px,-2px); } }
+        @media (prefers-reduced-motion: reduce) { .dream b { animation:none; } }
         canvas.awake { animation: bob 2.4s ease-in-out infinite; }
         @keyframes bob { 50% { transform: translateY(-3px); } }
         @media (prefers-reduced-motion: reduce) { canvas.awake { animation: none; } }
@@ -213,7 +245,7 @@ class NiceTamagotchiCard extends HTMLElement {
         .habitat { display: grid; place-items: center; padding: 12px; border-radius: 16px;
           background: linear-gradient(160deg, #f8e6d0, #e6d9f6); }
         .habitat.sleeping { background: linear-gradient(160deg, #2d2748, #474169); }
-        .habitat canvas { width: 128px; height: 128px; }
+        .habitat .sprite { width: 128px; height: 128px; }
         h2 { margin: 14px 0 4px; font-size: 1.3rem; overflow-wrap: anywhere; }
         .secondary { margin: 0 0 8px; }
         .stats, .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 10px; }
@@ -310,7 +342,7 @@ class NiceTamagotchiCard extends HTMLElement {
     const stage = available ? entity.state : "egg";
     const sleep = Boolean(attributes.sleeping);
     const status = [
-      !this.detail && STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
+      !this.detail && STAGES[stage], sleep && "Schläft", attributes.lesson_warning && "Weitere Lektion macht krank", attributes.sick && "Krank", attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
     ].filter(Boolean);
     this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
@@ -318,11 +350,12 @@ class NiceTamagotchiCard extends HTMLElement {
       [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
     const canvas = this.elements.canvas;
     const weather = weatherForPet(this.homeAssistant?.states ?? {}, attributes.environment_entities);
-    const spriteKey = [stage, sleep, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
+    const spriteKey = [stage, sleep, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
-      canvas.dataset.stage = stage;
-      paintPet(canvas, stage, sleep, this.minimal);
+      canvas.parentElement.dataset.stage = stage;
+      canvas.parentElement.classList.toggle("asleep", sleep);
+      paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1);
       paintWeather(canvas, stage, weather);
       if (attributes.dirty || attributes.bag) {
         const ctx = canvas.getContext("2d");
@@ -335,6 +368,7 @@ class NiceTamagotchiCard extends HTMLElement {
           ctx.fillRect(26, 15, 4, 1);
         }
       }
+      paintCareItems(canvas.getContext("2d"), stage, attributes.sick, attributes.lesson_warning, this.minimal);
     }
     if (this.lastTrick != null && attributes.trick_at && this.lastTrick !== attributes.trick_at &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches) {

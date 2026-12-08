@@ -77,12 +77,12 @@ class PetTests(unittest.TestCase):
         self.pet.care("feed")
         self.assertEqual((self.pet.hunger, self.pet.weight), (2, 1.1))
         self.pet.care("snack")
-        self.assertEqual((self.pet.hunger, self.pet.happiness, self.pet.life), (3, 9, 3))
+        self.assertEqual((self.pet.hunger, self.pet.happiness, self.pet.life), (3, 9, 4))
         self.pet.care("play")
         self.assertEqual(self.pet.happiness, 10)
-        self.assertAlmostEqual(self.pet.weight, 1.35 * 0.95)
+        self.assertAlmostEqual(self.pet.weight, 1.4 * 0.95)
         self.pet.care("medicine")
-        self.assertEqual((self.pet.life, self.pet.discipline), (5, 0))
+        self.assertEqual((self.pet.life, self.pet.discipline), (6, 0))
         self.assertNotIn("medicine", self.pet.available_actions)
         for _ in range(3):
             self.pet.care("learn")
@@ -137,16 +137,19 @@ class PetTests(unittest.TestCase):
     def test_energy_nap_and_light(self):
         p = game.Pet(0, 4, 15 * game.DAY, energy=1)
         p.care("learn")
-        p.care("play")
+        for action in ("play", "learn"):
+            with self.assertRaises(ValueError):
+                p.care(action)
+        p.advance(game.HOUR)
         self.assertTrue(p.sleeping and p.light_on)
-        p.advance(2 * game.HOUR)
+        p.advance(3 * game.HOUR)
         self.assertFalse(p.sleeping)
         self.assertEqual(p.energy, 10)
         p.care("light")
-        p.advance(2.5 * game.HOUR)
+        p.advance(3.5 * game.HOUR)
         p.care("light")
         self.assertTrue(p.sleeping and p.light_on)
-        p.advance(4 * game.HOUR)
+        p.advance(5 * game.HOUR)
         self.assertFalse(p.sleeping)
         p.care("light")
         p.advance(7 * game.HOUR)
@@ -169,3 +172,38 @@ class PetTests(unittest.TestCase):
         self.assertEqual(p.happiness, 5)
         p.care("play", "2026-12-09")
         self.assertEqual(p.happiness, 8)
+
+    def test_sleep_bonus_and_cooldown_survive_restart(self):
+        p = game.Pet(0, 4, 15 * game.DAY, hunger=5, life=8.5)
+        for hour, expected in [(6, 9.5), (12, 9.5), (30, 10)]:
+            p.care("light")
+            p = game.Pet(**asdict(p))
+            p.advance(hour * game.HOUR)
+            p.care("light")
+            self.assertEqual(p.life, expected)
+
+    def test_sleep_bonus_requirements(self):
+        for hours, hunger, life, ill in [(5.99, 5, 8, False), (6, 4.99, 8, False),
+                                         (6, 5, 4, False), (6, 5, 8, True)]:
+            p = game.Pet(0, 4, 15 * game.DAY, hunger=hunger, life=life, ill=ill)
+            p.care("light")
+            p.advance(hours * game.HOUR)
+            p.care("light")
+            self.assertEqual(p.life, life)
+            self.assertIsNone(p.last_sleep_heal)
+
+    def test_book_warns_for_rolling_hour(self):
+        p = game.Pet(0, 4, 15 * game.DAY)
+        p.care("learn")
+        p.advance(game.HOUR / 2)
+        p.care("learn")
+        self.assertTrue(p.lesson_warning)
+        p = game.Pet(**asdict(p))
+        p.advance(game.HOUR)
+        self.assertFalse(p.lesson_warning)
+        p.care("learn")
+        self.assertFalse(p.ill)
+        self.assertTrue(p.lesson_warning)
+        p.care("learn")
+        self.assertTrue(p.ill)
+        self.assertFalse(p.lesson_warning)

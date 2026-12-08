@@ -63,6 +63,7 @@ class Pet:
     energy: float = 10
     light_on: bool = True
     rested_at: float | None = None
+    last_sleep_heal: float | None = None
     bag: bool = False
     packing_left: float | None = None
     last_play_day: str = ""
@@ -85,6 +86,12 @@ class Pet:
             before = self.snapshot()
             self.energy = 10
             if self.light_on:
+                # Hunger stays constant during sleep. rested_at is two hours after bedtime.
+                long_sleep = self.updated_at >= self.rested_at + 4 * HOUR
+                bonus_ready = self.last_sleep_heal is None or self.updated_at >= self.last_sleep_heal + DAY
+                if long_sleep and bonus_ready and self.hunger >= 5 and not self.sick and self.life < 10:
+                    self.life = stat(self.life + 1)
+                    self.last_sleep_heal = self.updated_at
                 self.sleeping = False
                 self.rested_at = None
                 self.record("Aufgewacht", before)
@@ -134,6 +141,10 @@ class Pet:
         return 0 < self.stage < len(STAGES) - 1 and (self.life <= 4 or self.ill)
 
     @property
+    def lesson_warning(self):
+        return sum(t > self.updated_at - HOUR for t in self.lessons) >= 2
+
+    @property
     def available_actions(self):
         """List buttons that can be used in the current state."""
         if self.stage == 0:
@@ -142,8 +153,10 @@ class Pet:
             return ["new_egg"]
         if self.sleeping:
             return ["light"]
-        actions = ["feed", "snack", "play", "light"]
-        if self.happiness >= 3 and self.weight < 10 and self.discipline < 10:
+        actions = ["feed", "snack", "light"]
+        if self.energy >= 1:
+            actions.append("play")
+        if self.energy >= 1 and self.happiness >= 3 and self.weight < 10 and self.discipline < 10:
             actions.append("learn")
         if self.dirty or self.bag:
             actions.append("clean")
@@ -250,7 +263,7 @@ class Pet:
         event = ACTION_NAMES[action]
         was_sick = self.sick
         if action in ("feed", "snack"):
-            self.weight = round(self.weight + (0.1 if action == "feed" else 0.25), 10)
+            self.weight = round(self.weight + (0.1 if action == "feed" else 0.3), 10)
             if not (self.dirty or self.bag) and self.digestion_left is None:
                 self.digestion_left = 2 * HOUR
         match action:
@@ -259,7 +272,6 @@ class Pet:
             case "snack":
                 self.hunger = stat(self.hunger + 1)
                 self.happiness = stat(self.happiness + 2)
-                self.life = stat(self.life - 1)
             case "play":
                 day = local_day or datetime.fromtimestamp(self.updated_at, UTC).date().isoformat()
                 trick = self.discipline >= 6 and self.last_play_day != day
