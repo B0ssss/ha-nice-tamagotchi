@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "What is your pet's name?",
+        "data": {
+          "name": "Name"
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Enter a name between 1 and 40 characters."
+    },
+    "abort": {
+      "already_configured": "A pet already exists.",
+      "single_instance_allowed": "A pet already exists."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "pet": {
+        "name": "Life stage",
+        "state": {
+          "egg": "Egg",
+          "baby": "Baby",
+          "child": "Child",
+          "teen": "Teen",
+          "adult": "Adult",
+          "senior": "Senior",
+          "ended": "Life cycle ended"
+        }
+      }
+    },
+    "button": {
+      "feed": {
+        "name": "Feed"
+      },
+      "snack": {
+        "name": "Give snack"
+      },
+      "play": {
+        "name": "Play"
+      },
+      "clean": {
+        "name": "Clean up"
+      },
+      "medicine": {
+        "name": "Give medicine"
+      },
+      "learn": {
+        "name": "Learn"
+      },
+      "light": {
+        "name": "Toggle light"
+      },
+      "new_egg": {
+        "name": "New egg"
+      }
+    }
+  },
+  "exceptions": {
+    "action_unavailable": {
+      "message": "This action is unavailable right now."
+    }
+  }
+}

@@ -1,0 +1,282 @@
+const STAGES = {
+  egg: "Ei", baby: "Baby", child: "Kind", teen: "Teenager",
+  adult: "Erwachsen", senior: "Opa", ended: "Lebenszyklus beendet",
+};
+const ACTIONS = {
+  feed: ["mdi:food-apple", "Füttern"],
+  snack: ["mdi:cookie", "Snack geben"],
+  play: ["mdi:ball", "Spielen"],
+  clean: ["mdi:broom", "AA wegmachen"],
+  medicine: ["mdi:medical-bag", "Medizin geben"],
+  learn: ["mdi:book-open-page-variant", "Lernen"],
+  light: ["mdi:lightbulb", "Licht aus"],
+  new_egg: ["mdi:egg-outline", "Neues Ei"],
+};
+const STATS = [
+  ["hunger", "Hunger", "#cf751c"], ["happiness", "Glück", "#b74782"],
+  ["life", "Leben", "#2f9171"], ["discipline", "Disziplin", "#547bd1"],
+];
+const PALETTES = {
+  baby: ["#f3bf80", "#ffe4ab"],
+  child: ["#a9d795", "#d0efa8"],
+  teen: ["#92b9ef", "#c5e0ff"],
+  adult: ["#c2adef", "#e7d5ff"],
+  senior: ["#c9b5b2", "#efe1d2"],
+};
+
+function paintPet(canvas, stage, sleeping) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, 32, 32);
+  const rect = (color, x, y, w, h) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  const outline = "#30243d";
+  if (stage === "ended") {
+    rect("#9a7fae", 8, 24, 16, 2);
+    rect("#beabc9", 10, 11, 12, 13);
+    rect("#beabc9", 12, 9, 8, 2);
+    rect("#e7d5ed", 14, 14, 4, 5);
+    rect("#e7d5ed", 13, 15, 6, 2);
+    return;
+  }
+  if (stage === "egg") {
+    rect(outline, 8, 12, 16, 13);
+    rect(outline, 10, 8, 12, 19);
+    rect(outline, 13, 6, 6, 2);
+    rect("#ffdfa7", 9, 13, 14, 11);
+    rect("#ffdfa7", 11, 9, 10, 17);
+    rect("#fff2d6", 13, 8, 6, 7);
+    rect("#dc83a1", 11, 15, 3, 3);
+    rect("#e593aa", 17, 19, 4, 3);
+    return;
+  }
+  const [body, face] = PALETTES[stage] ?? PALETTES.baby;
+  const top = stage === "baby" ? 11 : 9;
+  const ear = stage === "baby" ? 9 : 5;
+  rect(outline, 7, top, 18, 15);
+  rect(outline, 9, top - 2, 14, 2);
+  rect(outline, 9, ear, 5, top - ear);
+  rect(outline, 18, ear, 5, top - ear);
+  rect(body, 10, ear + 1, 3, top - ear);
+  rect(body, 19, ear + 1, 3, top - ear);
+  rect(body, 8, top + 1, 16, 13);
+  rect(face, 10, 13, 12, 8);
+  rect(outline, 9, top + 15, 5, 2);
+  rect(outline, 18, top + 15, 5, 2);
+  rect(outline, 11, 15, sleeping ? 3 : 2, sleeping ? 1 : 3);
+  rect(outline, 19, 15, sleeping ? 3 : 2, sleeping ? 1 : 3);
+  rect(outline, 15, 19, 2, 1);
+  rect("#d9798d", 9, 19, 2, 1);
+  rect("#d9798d", 21, 19, 2, 1);
+  if (stage === "senior") {
+    rect("#faf1ea", 13, 20, 6, 2);
+    rect("#faf1ea", 14, 22, 4, 2);
+  }
+  if (sleeping) {
+    rect("#8972bc", 25, 4, 5, 1);
+    rect("#8972bc", 27, 5, 2, 1);
+    rect("#8972bc", 26, 6, 2, 1);
+    rect("#8972bc", 25, 7, 5, 1);
+  }
+}
+
+class NiceTamagotchiCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.busy = new Set();
+  }
+
+  static getStubConfig() {
+    return { entity: "sensor.nice_tamagotchi", mode: "compact" };
+  }
+
+  setConfig(config) {
+    if (!["compact", "detail"].includes(config.mode ?? "compact")) {
+      throw new Error("mode muss compact oder detail sein.");
+    }
+    this.config = { ...NiceTamagotchiCard.getStubConfig(), ...config };
+    this.detail = this.config.mode === "detail";
+    this.spriteKey = null;
+    this.build();
+    this.update();
+  }
+
+  getGridOptions() {
+    return this.detail
+      ? { columns: 12, rows: "auto", min_columns: 6 }
+      : { columns: 6, rows: 1, min_columns: 4, min_rows: 1 };
+  }
+
+  getCardSize() {
+    return this.detail ? 7 : 1;
+  }
+
+  set hass(hass) {
+    this.homeAssistant = hass;
+    this.update();
+  }
+
+  build() {
+    const pet = '<canvas width="32" height="32" aria-hidden="true"></canvas>';
+    this.shadowRoot.innerHTML = `
+      <style>
+        [hidden] { display: none !important; }
+        ha-card { height: 100%; overflow: hidden; }
+        .compact { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%;
+          min-height: 48px; padding: 0 10px 0 6px; border: 0; background: none;
+          cursor: pointer; color: var(--primary-text-color); font: inherit; text-align: left; }
+        .compact:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px; }
+        .compact canvas { width: 36px; height: 36px; flex: 0 0 36px; }
+        .compact strong, .compact small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .compact span { min-width: 0; flex: 1; }
+        small, .secondary { color: var(--secondary-text-color); }
+        canvas { image-rendering: pixelated; }
+        canvas.awake { animation: bob 2.4s ease-in-out infinite; }
+        @keyframes bob { 50% { transform: translateY(-3px); } }
+        @media (prefers-reduced-motion: reduce) { canvas.awake { animation: none; } }
+        .detail { padding: 16px; }
+        .habitat { display: grid; place-items: center; padding: 12px; border-radius: 16px;
+          background: linear-gradient(160deg, #f8e6d0, #e6d9f6); }
+        .habitat.sleeping { background: linear-gradient(160deg, #2d2748, #474169); }
+        .habitat canvas { width: 128px; height: 128px; }
+        h2 { margin: 14px 0 4px; font-size: 1.3rem; overflow-wrap: anywhere; }
+        .secondary { margin: 0 0 8px; }
+        .stats, .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 10px; }
+        .stats { margin: 12px 0 16px; }
+        .stat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 3px; }
+        .stat output { font-variant-numeric: tabular-nums; }
+        meter { grid-column: 1 / -1; width: 100%; height: 9px; appearance: none; }
+        meter::-webkit-meter-bar { background: var(--divider-color); border: 0; border-radius: 8px; }
+        meter::-webkit-meter-optimum-value { background: var(--stat); border-radius: 8px; }
+        meter::-moz-meter-bar { background: var(--stat); }
+        .actions button { display: flex; align-items: center; gap: 6px; min-height: 44px;
+          padding: 6px 8px; color: var(--primary-text-color); background: var(--secondary-background-color);
+          border: 1px solid var(--divider-color); border-radius: 10px; font: inherit; cursor: pointer; }
+        .actions button:disabled { opacity: .48; cursor: default; }
+        .actions ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; }
+        .error { color: var(--error-color); overflow-wrap: anywhere; margin-bottom: 0; }
+      </style>
+      <ha-card>
+        ${this.detail ? `
+          <div class="detail">
+            <div class="habitat">${pet}</div>
+            <h2 class="name"></h2>
+            <p class="status secondary"></p>
+            <p class="timing secondary"></p>
+            <div class="stats">
+              ${STATS.map(([key, label, color]) => `
+                <div class="stat" data-stat="${key}">
+                  <span>${label}</span><output></output>
+                  <meter min="0" max="10" aria-label="${label}" style="--stat:${color}"></meter>
+                </div>`).join("")}
+            </div>
+            <div class="actions">
+              ${Object.entries(ACTIONS).map(([key, [icon, label]]) => `
+                <button type="button" data-action="${key}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span></button>
+              `).join("")}
+            </div>
+            <p class="error" role="status" hidden></p>
+          </div>` : `
+          <button type="button" class="compact">${pet}
+            <span><strong class="name"></strong><small class="status"></small></span>
+            <ha-icon icon="mdi:chevron-right"></ha-icon>
+          </button>`}
+      </ha-card>`;
+    this.elements = {};
+    for (const selector of ["canvas", ".compact", ".name", ".status", ".habitat", ".timing", ".error"]) {
+      this.elements[selector] = this.shadowRoot.querySelector(selector);
+    }
+    this.elements[".compact"]?.addEventListener("click", () => {
+      const currentDashboard = location.pathname.split("/")[1] || "lovelace";
+      const path = this.config.detail_path ?? `/${currentDashboard}/tamagotchi`;
+      if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) return;
+      const destination = new URL(path, location.origin);
+      if (destination.origin !== location.origin) return;
+      history.pushState(null, "", destination.href);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    });
+    this.buttons = [...this.shadowRoot.querySelectorAll("[data-action]")];
+    this.statRows = [...this.shadowRoot.querySelectorAll("[data-stat]")];
+    for (const button of this.buttons) {
+      button.addEventListener("click", () => this.press(button.dataset.action));
+    }
+  }
+
+  update() {
+    if (!this.config) return;
+    const entity = this.homeAssistant?.states[this.config.entity];
+    const attributes = entity?.attributes ?? {};
+    const available = Boolean(entity && entity.state in STAGES);
+    const stage = available ? entity.state : "egg";
+    const sleep = Boolean(attributes.sleeping);
+    const status = [
+      STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "AA",
+    ].filter(Boolean);
+    this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
+    this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
+    const canvas = this.elements.canvas;
+    const spriteKey = `${stage}:${sleep}`;
+    if (this.spriteKey !== spriteKey) {
+      this.spriteKey = spriteKey;
+      paintPet(canvas, stage, sleep);
+    }
+    canvas.classList.toggle("awake", available && !sleep && stage !== "ended");
+    if (!this.detail) return;
+    this.elements[".habitat"].classList.toggle("sleeping", sleep);
+    const deadline = attributes.stage_ends_at && new Date(attributes.stage_ends_at);
+    const date = deadline && !Number.isNaN(deadline.valueOf())
+      ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(deadline) : null;
+    this.elements[".timing"].textContent = [
+      date && `Phase bis ${date}`,
+      available && `Gewicht ${Number(attributes.weight).toLocaleString("de-DE")} Pkt.`,
+    ].filter(Boolean).join(" · ");
+    for (const row of this.statRows) {
+      const value = Number(attributes[row.dataset.stat]);
+      row.querySelector("meter").value = Number.isFinite(value) ? value : 0;
+      row.querySelector("output").textContent = Number.isFinite(value)
+        ? value.toLocaleString("de-DE") : "–";
+    }
+    for (const button of this.buttons) {
+      const action = button.dataset.action;
+      button.hidden = action === "new_egg" && stage !== "ended";
+      button.disabled = !available || this.busy.size > 0
+        || !attributes.available_actions?.includes(action)
+        || !this.homeAssistant.states[this.buttonEntity(action)];
+      if (action === "light") {
+        button.querySelector("span").textContent = sleep ? "Licht an" : "Licht aus";
+      }
+    }
+  }
+
+  buttonEntity(action) {
+    return this.config.buttons?.[action] ?? `button.nice_tamagotchi_${action}`;
+  }
+
+  async press(action) {
+    if (this.busy.size) return;
+    const feedback = this.elements[".error"];
+    this.busy.add(action);
+    feedback.hidden = true;
+    this.update();
+    try {
+      await this.homeAssistant.callService("button", "press", { entity_id: this.buttonEntity(action) });
+    } catch (error) {
+      feedback.textContent = error.message || "Die Aktion konnte nicht ausgeführt werden.";
+      feedback.hidden = false;
+    } finally {
+      this.busy.delete(action);
+      this.update();
+    }
+  }
+}
+
+if (!customElements.get("nice-tamagotchi-card")) {
+  customElements.define("nice-tamagotchi-card", NiceTamagotchiCard);
+  (window.customCards ??= []).push({
+    type: "nice-tamagotchi-card",
+    name: "Nice Tamagotchi",
+    description: "Kompaktkarte und Pflegeansicht für dein virtuelles Haustier",
+  });
+}

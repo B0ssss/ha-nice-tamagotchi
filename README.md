@@ -1,2 +1,56 @@
-# ha-nice-tamagotchi
-Ein Tamagotchi für Home Assistant
+# Nice Tamagotchi
+
+Ein virtuelles Haustier für Home Assistant. Auf der Übersicht siehst du die animierte Figur in einer Karte mit sechs Spalten und einer Zeile. Ein Klick öffnet die Pflegeansicht mit größerer Figur, Werten und Buttons.
+
+## Installation
+
+1. Öffne in Home Assistant ab Version 2026.11 **Einstellungen → Marketplace → Über Link hinzufügen** (*Add from link*). Füge `https://github.com/B0ssss/ha-nice-tamagotchi` ein und verbinde bei Bedarf deinen GitHub-Account.
+2. Installiere **Nice Tamagotchi**. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und wähle **Nice Tamagotchi**. Gib dem Haustier einen Namen.
+3. Das Ei erscheint als `sensor.nice_tamagotchi`. Die Pflegeaktionen findest du am selben Gerät als Button-Entitäten. Wenn die Entitäts-ID bereits vergeben ist oder du sie geändert hast, nutze die ID aus **Einstellungen → Geräte & Dienste → Entitäten**.
+
+Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Updates**. Starte Home Assistant nach einem Update der Integration neu, um die neue Version zu laden.
+
+## Dashboard
+
+1. Aktiviere bei Bedarf den erweiterten Modus in deinem Home-Assistant-Profil. Öffne **Einstellungen → Dashboards → ⋮ → Ressourcen** und füge `/nice_tamagotchi/nice-tamagotchi-card.js` als **JavaScript-Modul** hinzu. Lade die Dashboard-Seite danach neu.
+2. Lege zum Ausprobieren ein neues Dashboard an. Öffne dort **Dashboard bearbeiten → ⋮ → Raw-Konfigurationseditor** und füge den Inhalt von [examples/dashboard.yaml](examples/dashboard.yaml) ein. Die kompakte Karte erscheint in **Übersicht**. Beim Antippen öffnet sich die Unteransicht **Tamagotchi**.
+3. Auf einem vorhandenen Sections-Dashboard kannst du aus dem Beispiel die Kompaktkarte in deine gewünschte Sektion einfügen und die Unteransicht separat hinzufügen. Die Kompaktkarte sucht standardmäßig die Ansicht mit dem Pfad `tamagotchi` im selben Dashboard. Gib bei einem anderen Ziel auf der Kompaktkarte zum Beispiel `detail_path: /lovelace/mein-tamagotchi` an.
+
+Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden Karten ändern. Geänderte Button-IDs setzt du in der Detailkarte unter `buttons`, zum Beispiel `buttons: {feed: button.tama_fuettern}`. Die Aktionsschlüssel lauten `feed`, `snack`, `play`, `clean`, `medicine`, `learn`, `light` und `new_egg`.
+
+## Spielregeln
+
+Die Dauer wird beim Eintritt in jede Phase aus dem Zeitbereich gezogen und gespeichert.
+
+| Phase | Dauer |
+| --- | --- |
+| Ei | 30 bis 90 Minuten |
+| Baby | 5 bis 7 Stunden |
+| Kind | 4 bis 6 Tage |
+| Teenager | 4 bis 6 Tage |
+| Erwachsen | 13 bis 17 Tage |
+| Opa | 4 bis 6 Tage |
+
+Hunger, Glück und Leben starten bei 10, Disziplin bei 0 und Gewicht bei 1. Ein höherer Hungerwert steht für ein satteres Haustier. Die vier Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
+
+Im Wachzustand sinken Hunger und Leben um je 1 Punkt pro Stunde, Glück um 0,5. Die Werte werden anteilig berechnet und etwa jede Minute aktualisiert. Das Ei verliert keine Punkte. Schlaf pausiert Werteverlust und Verdauung. Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verstrichene Zeit nachgerechnet.
+
+| Aktion | Wirkung |
+| --- | --- |
+| Füttern | Hunger +2, Gewicht +1 |
+| Snack geben | Hunger +1, Glück +2, Leben −1, Gewicht +1 |
+| Spielen | Glück +2, Gewicht −5 % |
+| AA wegmachen | Entfernt das AA. Es entsteht nach zwei wachen Stunden Verdauungszeit nach dem Füttern oder einem Snack. |
+| Medizin geben | Bei Krankheit Leben +2 und Disziplin +1. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
+| Lernen | Disziplin +1 |
+| Licht an oder aus | Licht aus legt das Haustier schlafen. Licht an weckt es. |
+| Neues Ei | Startet nach der Opa-Phase einen neuen Lebenszyklus. |
+
+## Entwicklung
+
+Die Spielregeln lassen sich ohne Home Assistant testen.
+
+```sh
+python -m unittest discover -s tests -v
+node --check custom_components/nice_tamagotchi/frontend/nice-tamagotchi-card.js
+```

@@ -1,0 +1,25 @@
+title: Tamagotchi
+views:
+  - title: Übersicht
+    path: start
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: custom:nice-tamagotchi-card
+            mode: compact
+            entity: sensor.nice_tamagotchi
+            grid_options:
+              rows: 1
+              columns: 6
+  - title: Tamagotchi
+    path: tamagotchi
+    subview: true
+    type: sections
+    max_columns: 1
+    sections:
+      - type: grid
+        cards:
+          - type: custom:nice-tamagotchi-card
+            mode: detail
+            entity: sensor.nice_tamagotchi

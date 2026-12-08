@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wie soll dein Tamagotchi heißen?",
+        "data": {
+          "name": "Name"
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Der Name muss 1 bis 40 Zeichen lang sein."
+    },
+    "abort": {
+      "already_configured": "Es gibt bereits ein Tamagotchi.",
+      "single_instance_allowed": "Es gibt bereits ein Tamagotchi."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "pet": {
+        "name": "Entwicklungsphase",
+        "state": {
+          "egg": "Ei",
+          "baby": "Baby",
+          "child": "Kind",
+          "teen": "Teenager",
+          "adult": "Erwachsen",
+          "senior": "Opa",
+          "ended": "Lebenszyklus beendet"
+        }
+      }
+    },
+    "button": {
+      "feed": {
+        "name": "Füttern"
+      },
+      "snack": {
+        "name": "Snack geben"
+      },
+      "play": {
+        "name": "Spielen"
+      },
+      "clean": {
+        "name": "AA wegmachen"
+      },
+      "medicine": {
+        "name": "Medizin geben"
+      },
+      "learn": {
+        "name": "Lernen"
+      },
+      "light": {
+        "name": "Licht an oder aus"
+      },
+      "new_egg": {
+        "name": "Neues Ei"
+      }
+    }
+  },
+  "exceptions": {
+    "action_unavailable": {
+      "message": "Diese Aktion ist gerade nicht möglich."
+    }
+  }
+}
