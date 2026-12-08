@@ -24,7 +24,7 @@ const PALETTES = {
   senior: ["#c9b5b2", "#efe1d2"],
 };
 
-function paintPet(canvas, stage, sleeping) {
+function paintPet(canvas, stage, sleeping, peeking) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 32, 32);
   const rect = (color, x, y, w, h) => {
@@ -73,6 +73,14 @@ function paintPet(canvas, stage, sleeping) {
     rect("#faf1ea", 13, 20, 6, 2);
     rect("#faf1ea", 14, 22, 4, 2);
   }
+  if (peeking) {
+    ctx.clearRect(0, 22, 32, 10);
+    for (const x of [6, 21]) {
+      rect(outline, x, 20, 6, 3);
+      rect(face, x + 1, 20, 4, 2);
+      rect("#d9798d", x + 2, 21, 2, 1);
+    }
+  }
   if (sleeping) {
     rect("#8972bc", 25, 4, 5, 1);
     rect("#8972bc", 27, 5, 2, 1);
@@ -97,11 +105,12 @@ class NiceTamagotchiCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!["compact", "detail"].includes(config.mode ?? "compact")) {
-      throw new Error("mode muss compact oder detail sein.");
+    if (!["compact", "minimal", "detail"].includes(config.mode ?? "compact")) {
+      throw new Error("mode muss compact, minimal oder detail sein.");
     }
     this.config = { entity: "sensor.nice_tamagotchi", mode: "compact", ...config };
     this.detail = this.config.mode === "detail";
+    this.minimal = this.config.mode === "minimal";
     this.spriteKey = null;
     this.build();
     this.update();
@@ -133,6 +142,10 @@ class NiceTamagotchiCard extends HTMLElement {
           cursor: pointer; color: var(--primary-text-color); font: inherit; text-align: left; }
         .compact:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -3px; }
         .compact canvas { width: 36px; height: 36px; flex: 0 0 36px; }
+        .minimal { position:relative; overflow:hidden; }
+        .minimal canvas { position:absolute; left:50%; margin-left:-32px; width:64px; height:64px; bottom:-18px; }
+        .minimal canvas[data-stage="egg"] { bottom:-32px; }
+        .compact .arrow { margin-left:auto; }
         .compact strong, .compact small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .compact span { min-width: 0; flex: 1; }
         small, .secondary { color: var(--secondary-text-color); }
@@ -185,12 +198,29 @@ class NiceTamagotchiCard extends HTMLElement {
           </div>` : `
           <button type="button" class="compact">${pet}
             <span><strong class="name"></strong><small class="status"></small></span>
-            <ha-icon icon="mdi:chevron-right"></ha-icon>
+            <ha-icon class="arrow" icon="mdi:chevron-right"></ha-icon>
           </button>`}
       </ha-card>`;
     this.elements = {};
     for (const selector of ["canvas", ".compact", ".name", ".status", ".habitat", ".weight", ".error"]) {
       this.elements[selector] = this.shadowRoot.querySelector(selector);
+    }
+    if (!this.detail) {
+      const card = this.shadowRoot.querySelector("ha-card");
+      const button = this.elements[".compact"];
+      button.classList.toggle("minimal", this.minimal);
+      if (this.config.show_border === false) card.style.border = "none";
+      if (this.config.background === "transparent") {
+        card.style.background = "transparent";
+        card.style.boxShadow = "none";
+      } else if (this.config.background === "color") {
+        card.style.backgroundColor = this.config.background_color || "#282828";
+      }
+      this.elements[".name"].hidden = this.config.show_name === false;
+      this.elements[".status"].hidden = this.config.show_state === false;
+      button.querySelector("span").hidden = this.minimal ||
+        (this.elements[".name"].hidden && this.elements[".status"].hidden);
+      button.querySelector(".arrow").hidden = this.minimal || this.config.show_arrow === false;
     }
     this.elements[".compact"]?.addEventListener("click", () => {
       const currentDashboard = location.pathname.split("/")[1] || "lovelace";
@@ -226,11 +256,14 @@ class NiceTamagotchiCard extends HTMLElement {
     ].filter(Boolean);
     this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
+    this.elements[".compact"]?.setAttribute("aria-label",
+      [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
     const canvas = this.elements.canvas;
     const spriteKey = `${stage}:${sleep}`;
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
-      paintPet(canvas, stage, sleep);
+      canvas.dataset.stage = stage;
+      paintPet(canvas, stage, sleep, this.minimal);
     }
     canvas.classList.toggle("awake", available && !sleep && stage !== "ended");
     if (!this.detail) return;
@@ -285,12 +318,32 @@ class NiceTamagotchiEditor extends HTMLElement {
       <style>
         label { display:grid; gap:5px; margin:12px 0; color:var(--primary-text-color); }
         [hidden] { display:none; }
+        label:has(input[type="checkbox"]) { display:flex; align-items:center; gap:8px; }
+        input[type="color"] { min-width:64px; height:38px; }
         input,select { font:inherit; padding:9px; color:inherit; background:var(--card-background-color);
           border:1px solid var(--divider-color); border-radius:6px; }
       </style>
-      <label>Widget<select id="mode"><option value="compact">Kompakt</option><option value="detail">Detail</option></select></label>
+      <label>Widget<select id="mode"><option value="compact">Kompakt</option><option value="minimal">Minimal</option><option value="detail">Detail</option></select></label>
+      <div id="appearance">
+        <label><input data-setting="show_border" type="checkbox">Rahmen anzeigen</label>
+        <label>Hintergrund<select data-setting="background">
+          <option value="theme">Theme-Farbe</option><option value="transparent">Transparent</option><option value="color">Eigene Farbe</option>
+        </select></label>
+        <label>Hintergrundfarbe<input data-setting="background_color" type="color"></label>
+        <div id="compact-fields">
+          <label><input data-setting="show_arrow" type="checkbox">Pfeil anzeigen</label>
+          <label><input data-setting="show_name" type="checkbox">Name anzeigen</label>
+          <label><input data-setting="show_state" type="checkbox">Zustand anzeigen</label>
+        </div>
+      </div>
       <label>Klickaktion<select id="action"><option value="navigate">Link oder Bubble-Popup öffnen</option><option value="none">Keine Aktion</option></select></label>
       <label>Ziel (Popup-Hash oder Dashboard-Pfad)<input id="path" placeholder="#tamagotchi"></label>`;
+    this.settings = [...root.querySelectorAll("[data-setting]")];
+    for (const control of this.settings) {
+      control.onchange = () => this.change({
+        [control.dataset.setting]: control.type === "checkbox" ? control.checked : control.value,
+      });
+    }
     this.mode = root.querySelector("#mode");
     this.action = root.querySelector("#action");
     this.path = root.querySelector("#path");
@@ -307,6 +360,14 @@ class NiceTamagotchiEditor extends HTMLElement {
   setConfig(config) {
     this.config = config;
     this.mode.value = config.mode ?? "compact";
+    this.shadowRoot.querySelector("#appearance").hidden = this.mode.value === "detail";
+    this.shadowRoot.querySelector("#compact-fields").hidden = this.mode.value !== "compact";
+    for (const control of this.settings) {
+      const key = control.dataset.setting;
+      if (control.type === "checkbox") control.checked = config[key] !== false;
+      else control.value = config[key] ?? (key === "background" ? "theme" : "#282828");
+      if (key === "background_color") control.parentElement.hidden = config.background !== "color";
+    }
     this.action.value = config.tap_action?.action ?? "navigate";
     const dashboard = location.pathname.split("/")[1] || "lovelace";
     this.path.value = config.tap_action?.navigation_path ?? config.detail_path ?? `/${dashboard}/tamagotchi`;
