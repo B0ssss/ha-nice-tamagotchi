@@ -62,5 +62,17 @@
     "action_unavailable": {
       "message": "This action is unavailable right now."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pet environment",
+        "data": {
+          "temperature": "Temperature sensor",
+          "illuminance": "Illuminance sensor (lux)",
+          "rain": "It is raining"
+        }
+      }
+    }
   }
 }

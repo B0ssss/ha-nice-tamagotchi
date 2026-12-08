@@ -18,6 +18,14 @@ Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Update
 
 Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden Karten ändern. Geänderte Button-IDs setzt du in der Detailkarte unter `buttons`, zum Beispiel `buttons: {feed: button.tama_fuettern}`. Die Aktionsschlüssel lauten `feed`, `snack`, `play`, `clean`, `medicine`, `learn`, `light` und `new_egg`.
 
+## Umgebung der Widgets
+
+Unter **Einstellungen → Geräte & Dienste → Nice Tamagotchi → Konfigurieren** kannst du einen Temperaturfühler, einen Helligkeitssensor in Lux und eine Ein/Aus-Entität für Regen auswählen. Alle drei Felder sind optional und gelten für Kompakt, Minimal und Detail.
+
+Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang und öffnet einen blauen Regenschirm. Unter 50 Lux wird die Figur dunkler und trägt eine Laterne. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
+
+Im visuellen Editor jeder Karte kannst du den Rahmen ausblenden und für den Hintergrund Theme-Farbe, Transparenz oder eine eigene Farbe wählen.
+
 ## Spielregeln
 
 Die Dauer wird beim Eintritt in jede Phase aus dem Zeitbereich gezogen und gespeichert.

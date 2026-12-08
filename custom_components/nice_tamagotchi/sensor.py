@@ -27,6 +27,7 @@ class PetSensor(SensorEntity):
     _attr_icon = "mdi:paw"
 
     def __init__(self, entry):
+        self.entry = entry
         self.runtime = entry.runtime_data
         self._attr_unique_id = f"{entry.entry_id}_status"
         self.entity_id = f"sensor.{DOMAIN}"
@@ -40,9 +41,13 @@ class PetSensor(SensorEntity):
     async def async_added_to_hass(self):
         """Push state changes."""
         await super().async_added_to_hass()
+        self.async_on_remove(self.entry.add_update_listener(self._options_changed))
         self.async_on_remove(
             async_dispatcher_connect(self.hass, self.runtime.signal, self._changed)
         )
+
+    async def _options_changed(self, hass, entry):
+        self.async_write_ha_state()
 
     @callback
     def _changed(self):
@@ -56,6 +61,7 @@ class PetSensor(SensorEntity):
     def extra_state_attributes(self):
         pet = self.runtime.pet
         return {
+            "environment_entities": dict(self.entry.options),
             "pet_name": self.pet_name,
             "hunger": round(pet.hunger, 1),
             "happiness": round(pet.happiness, 1),

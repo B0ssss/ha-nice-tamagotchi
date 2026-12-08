@@ -62,5 +62,17 @@
     "action_unavailable": {
       "message": "Diese Aktion ist gerade nicht möglich."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Umgebung des Tamagotchis",
+        "data": {
+          "temperature": "Temperaturfühler",
+          "illuminance": "Helligkeitssensor (Lux)",
+          "rain": "Es regnet"
+        }
+      }
+    }
   }
 }

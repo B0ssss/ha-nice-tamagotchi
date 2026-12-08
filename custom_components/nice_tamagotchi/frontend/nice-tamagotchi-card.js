@@ -24,6 +24,57 @@ const PALETTES = {
   senior: ["#c9b5b2", "#efe1d2"],
 };
 
+function weatherForPet(states, entities = {}) {
+  const temperature = states[entities.temperature];
+  const brightness = states[entities.illuminance];
+  const numeric = entity => entity?.state?.trim() ? Number(entity.state) : NaN;
+  let degrees = numeric(temperature);
+  const unit = temperature?.attributes?.unit_of_measurement;
+  if (unit === "°F") degrees = (degrees - 32) * 5 / 9;
+  if (unit === "K") degrees -= 273.15;
+  const lux = numeric(brightness);
+  const dark = lux >= 0 && lux < 50;
+  const rainy = ["on", "true", "1"].includes(states[entities.rain]?.state?.toLowerCase());
+  return {
+    scarf: degrees < 12,
+    dark,
+    umbrella: rainy ? "rain" : !dark && (degrees >= 26 || lux >= 20000) ? "sun" : "",
+  };
+}
+
+function paintWeather(canvas, stage, weather) {
+  if (stage === "ended") return;
+  const ctx = canvas.getContext("2d");
+  const pixel = (color, x, y, w, h) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  if (weather.scarf) {
+    const y = stage === "egg" ? 14 : 20;
+    pixel("#aa344b", 9, y, 14, 2);
+    pixel("#ee7783", 9, y, 4, 1);
+    pixel("#d95068", 10, y + 2, 3, 3);
+  }
+  if (weather.umbrella) {
+    const rain = weather.umbrella === "rain";
+    pixel("#624358", 23, 5, 1, 13);
+    pixel(rain ? "#366bba" : "#c35736", 15, 5, 17, 2);
+    pixel(rain ? "#65b9ff" : "#ffbc68", 17, 3, 13, 3);
+    pixel(rain ? "#8bd5ff" : "#ffda8b", 20, 2, 7, 2);
+    pixel("#624358", 23, 1, 1, 1);
+  }
+  if (weather.dark) {
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    pixel("rgba(39,35,90,0.34)", 0, 0, 32, 32);
+    ctx.restore();
+    pixel("#9b7344", 2, 9, 5, 6);
+    pixel("#ffdc83", 3, 10, 3, 4);
+    pixel("#fff4b6", 4, 11, 1, 2);
+    pixel("#74536a", 3, 8, 3, 1);
+  }
+}
+
 function paintPet(canvas, stage, sleeping, peeking) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 32, 32);
@@ -205,17 +256,18 @@ class NiceTamagotchiCard extends HTMLElement {
     for (const selector of ["canvas", ".compact", ".name", ".status", ".habitat", ".weight", ".error"]) {
       this.elements[selector] = this.shadowRoot.querySelector(selector);
     }
+    const card = this.shadowRoot.querySelector("ha-card");
+    if (this.config.show_border === false) card.style.border = "none";
+    const background = this.config.background;
+    if (background === "transparent" || background === "color") {
+      card.style.background = background === "transparent"
+        ? "transparent" : this.config.background_color || "#282828";
+      if (background === "transparent") card.style.boxShadow = "none";
+      if (this.detail) this.elements[".habitat"].style.background = "transparent";
+    }
     if (!this.detail) {
-      const card = this.shadowRoot.querySelector("ha-card");
       const button = this.elements[".compact"];
       button.classList.toggle("minimal", this.minimal);
-      if (this.config.show_border === false) card.style.border = "none";
-      if (this.config.background === "transparent") {
-        card.style.background = "transparent";
-        card.style.boxShadow = "none";
-      } else if (this.config.background === "color") {
-        card.style.backgroundColor = this.config.background_color || "#282828";
-      }
       this.elements[".name"].hidden = this.config.show_name === false;
       this.elements[".status"].hidden = this.config.show_state === false;
       button.querySelector("span").hidden = this.minimal ||
@@ -259,11 +311,13 @@ class NiceTamagotchiCard extends HTMLElement {
     this.elements[".compact"]?.setAttribute("aria-label",
       [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
     const canvas = this.elements.canvas;
-    const spriteKey = `${stage}:${sleep}`;
+    const weather = weatherForPet(this.homeAssistant?.states ?? {}, attributes.environment_entities);
+    const spriteKey = [stage, sleep, weather.scarf, weather.dark, weather.umbrella].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
       canvas.dataset.stage = stage;
       paintPet(canvas, stage, sleep, this.minimal);
+      paintWeather(canvas, stage, weather);
     }
     canvas.classList.toggle("awake", available && !sleep && stage !== "ended");
     if (!this.detail) return;
@@ -360,7 +414,6 @@ class NiceTamagotchiEditor extends HTMLElement {
   setConfig(config) {
     this.config = config;
     this.mode.value = config.mode ?? "compact";
-    this.shadowRoot.querySelector("#appearance").hidden = this.mode.value === "detail";
     this.shadowRoot.querySelector("#compact-fields").hidden = this.mode.value !== "compact";
     for (const control of this.settings) {
       const key = control.dataset.setting;
