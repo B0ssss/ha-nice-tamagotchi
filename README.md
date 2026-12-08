@@ -41,16 +41,32 @@ Die Dauer wird beim Eintritt in jede Phase aus dem Zeitbereich gezogen und gespe
 
 Hunger, Glück und Leben starten bei 10, Disziplin bei 0 und Gewicht bei 1. Ein höherer Hungerwert steht für ein satteres Haustier. Die vier Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
 
-Im Wachzustand sinken Hunger und Leben um je 1 Punkt pro Stunde, Glück um 0,5. Die Werte werden anteilig berechnet und etwa jede Minute aktualisiert. Das Ei verliert keine Punkte. Schlaf pausiert Werteverlust und Verdauung. Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verstrichene Zeit nachgerechnet.
+### Werteverlust und Verdauung
+
+| Phase oder Vorgang | Hunger pro Wachstunde | Glück pro Wachstunde | Leben pro Wachstunde | Disziplin |
+| --- | ---: | ---: | ---: | --- |
+| Ei | 0 | 0 | 0 | 0 |
+| Baby | −2 | −0,5 | −1 | −1 je 10 Wachstunden bei vorhandener Disziplin |
+| Kind und Teenager | −1,5 | −0,5 | −1 | wie beim Baby |
+| Erwachsen und Opa | −1 | −0,5 | −1 | wie beim Baby |
+| Schlaf | 0 | 0 | 0 | kein Verlust |
+
+| Vorgang | Zeitpunkt |
+| --- | --- |
+| Kot absetzen | Zwei Wachstunden nach einer Mahlzeit oder einem Snack. Weitere Mahlzeiten während der Verdauung starten keinen zweiten Timer. |
+| Nächster Kot | Nach dem Entfernen beginnt mit der nächsten Mahlzeit eine neue Verdauung. |
+| Krankheit durch Kot | Nach zufällig 5–6 Stunden mit liegendem Kot, auch im Schlaf. Kot entfernen beugt vor. Nach Ausbruch hilft Medizin. |
+
+Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verstrichene Zeit nachgerechnet. Im Editor der Detailkarte aktiviert **Debug-Protokoll anzeigen** eine ausklappbare Liste der letzten zehn Ereignisse. Laufende Wertverluste innerhalb derselben Uhrstunde werden zwischen Pflegeaktionen zusammengefasst.
 
 | Aktion | Wirkung |
 | --- | --- |
 | Füttern | Hunger +2, Gewicht +1 |
 | Snack geben | Hunger +1, Glück +2, Leben −1, Gewicht +1 |
 | Spielen | Glück +2, Gewicht −5 % |
-| AA wegmachen | Entfernt das AA. Es entsteht nach zwei wachen Stunden Verdauungszeit nach dem Füttern oder einem Snack. |
-| Medizin geben | Bei Krankheit Leben +2 und Disziplin +1. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
-| Lernen | Disziplin +1 |
+| Kot entfernen | Entfernt liegenden Kot. |
+| Medizin geben | Bei Krankheit Leben +2. Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
+| Lernen | Disziplin +1, Glück zufällig −1 oder −2. Möglich bei mindestens 3 Glück, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
 | Licht an oder aus | Licht aus legt das Haustier schlafen. Licht an weckt es. |
 | Neues Ei | Startet nach der Opa-Phase einen neuen Lebenszyklus. |
 

@@ -37,7 +37,7 @@ class PetRuntime:
             updated = replace(self.pet)
             updated.advance(time())
             # Other time progresses from the last saved snapshot on restart.
-            if updated.stage != self.pet.stage:
+            if updated.stage != self.pet.stage or updated.history != self.pet.history:
                 await self.store.async_save(asdict(updated))
             self.pet = updated
             async_dispatcher_send(self.hass, self.signal)

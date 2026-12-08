@@ -6,7 +6,7 @@ const ACTIONS = {
   feed: ["mdi:food-apple", "Füttern"],
   snack: ["mdi:cookie", "Snack geben"],
   play: ["mdi:ball", "Spielen"],
-  clean: ["mdi:broom", "AA wegmachen"],
+  clean: ["mdi:broom", "Kot entfernen"],
   medicine: ["mdi:medical-bag", "Medizin geben"],
   learn: ["mdi:book-open-page-variant", "Lernen"],
   light: ["mdi:lightbulb", "Licht aus"],
@@ -162,6 +162,7 @@ class NiceTamagotchiCard extends HTMLElement {
     this.config = { entity: "sensor.nice_tamagotchi", mode: "compact", ...config };
     this.detail = this.config.mode === "detail";
     this.minimal = this.config.mode === "minimal";
+    this.lastHistory = null;
     this.spriteKey = null;
     this.build();
     this.update();
@@ -204,6 +205,9 @@ class NiceTamagotchiCard extends HTMLElement {
         canvas.awake { animation: bob 2.4s ease-in-out infinite; }
         @keyframes bob { 50% { transform: translateY(-3px); } }
         @media (prefers-reduced-motion: reduce) { canvas.awake { animation: none; } }
+        .debug { margin-top: 12px; }
+        .debug summary { cursor:pointer; padding:6px; }
+        .debug li { margin:5px 0; }
         .detail { padding: 16px; }
         .habitat { display: grid; place-items: center; padding: 12px; border-radius: 16px;
           background: linear-gradient(160deg, #f8e6d0, #e6d9f6); }
@@ -245,6 +249,7 @@ class NiceTamagotchiCard extends HTMLElement {
                 <button type="button" data-action="${key}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span></button>
               `).join("")}
             </div>
+            ${this.config.debug ? '<details class="debug"><summary>Debug · Letzte Ereignisse</summary><ol></ol></details>' : ""}
             <p class="error" role="status" hidden></p>
           </div>` : `
           <button type="button" class="compact">${pet}
@@ -304,7 +309,7 @@ class NiceTamagotchiCard extends HTMLElement {
     const stage = available ? entity.state : "egg";
     const sleep = Boolean(attributes.sleeping);
     const status = [
-      !this.detail && STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "AA",
+      !this.detail && STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "Kot",
     ].filter(Boolean);
     this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
@@ -321,6 +326,19 @@ class NiceTamagotchiCard extends HTMLElement {
     }
     canvas.classList.toggle("awake", available && !sleep && stage !== "ended");
     if (!this.detail) return;
+    const log = this.shadowRoot.querySelector(".debug ol");
+    if (log && this.lastHistory !== attributes.history) {
+      this.lastHistory = attributes.history;
+      const rows = [...(attributes.history ?? [])].reverse().map(entry => {
+        const row = document.createElement("li");
+        const time = new Date(entry.at * 1000).toLocaleString("de-DE");
+        const deltas = Object.entries(entry.changes).map(([key, value]) =>
+          key + " " + value.toLocaleString("de-DE", {signDisplay:"always", maximumFractionDigits:2}));
+        row.textContent = [time, entry.event, ...deltas].join(" · ");
+        return row;
+      });
+      log.replaceChildren(...rows);
+    }
     this.elements[".habitat"].classList.toggle("sleeping", sleep);
     this.elements[".weight"].textContent = available
       ? `Gewicht ${Number(attributes.weight).toLocaleString("de-DE")} kg` : "";
@@ -390,6 +408,7 @@ class NiceTamagotchiEditor extends HTMLElement {
           <label><input data-setting="show_state" type="checkbox">Zustand anzeigen</label>
         </div>
       </div>
+      <label id="debug-field"><input data-setting="debug" type="checkbox">Debug-Protokoll anzeigen</label>
       <label>Klickaktion<select id="action"><option value="navigate">Link oder Bubble-Popup öffnen</option><option value="none">Keine Aktion</option></select></label>
       <label>Ziel (Popup-Hash oder Dashboard-Pfad)<input id="path" placeholder="#tamagotchi"></label>`;
     this.settings = [...root.querySelectorAll("[data-setting]")];
@@ -414,10 +433,11 @@ class NiceTamagotchiEditor extends HTMLElement {
   setConfig(config) {
     this.config = config;
     this.mode.value = config.mode ?? "compact";
+    this.shadowRoot.querySelector("#debug-field").hidden = this.mode.value !== "detail";
     this.shadowRoot.querySelector("#compact-fields").hidden = this.mode.value !== "compact";
     for (const control of this.settings) {
       const key = control.dataset.setting;
-      if (control.type === "checkbox") control.checked = config[key] !== false;
+      if (control.type === "checkbox") control.checked = key === "debug" ? config.debug === true : config[key] !== false;
       else control.value = config[key] ?? (key === "background" ? "theme" : "#282828");
       if (key === "background_color") control.parentElement.hidden = config.background !== "color";
     }

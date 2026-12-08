@@ -62,6 +62,7 @@ class PetSensor(SensorEntity):
         pet = self.runtime.pet
         return {
             "environment_entities": dict(self.entry.options),
+            "history": pet.history,
             "pet_name": self.pet_name,
             "hunger": round(pet.hunger, 1),
             "happiness": round(pet.happiness, 1),

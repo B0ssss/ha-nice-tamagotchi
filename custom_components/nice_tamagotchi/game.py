@@ -1,7 +1,7 @@
 """Virtual pet rules, independent of Home Assistant."""
 
-from dataclasses import dataclass
-from random import uniform
+from dataclasses import dataclass, field
+from random import choice, uniform
 
 HOUR = 3600
 DAY = 24 * HOUR
@@ -30,6 +30,13 @@ def stat(value):
     return min(10, max(0, value))
 
 
+LABELS = dict(hunger="Hunger", happiness="Glück", life="Leben",
+              discipline="Disziplin", weight="Gewicht")
+ACTION_NAMES = dict(feed="Gefüttert", snack="Snack", play="Gespielt", clean="Kot entfernt",
+                    medicine="Medizin", learn="Gelernt", light="Licht gewechselt")
+HUNGER_RATE = (0, 2, 1.5, 1.5, 1, 1, 0)
+
+
 @dataclass
 class Pet:
     """Persisted snapshot of a pet."""
@@ -46,10 +53,35 @@ class Pet:
     dirty: bool = False
     digestion_left: float | None = None
 
+    history: list = field(default_factory=list)
+    lessons: list = field(default_factory=list)
+    ill: bool = False
+    dirty_due: float | None = None
+    forgetting_left: float = 10 * HOUR
+
+    def snapshot(self):
+        return {key: getattr(self, key) for key in LABELS}
+
+    def record(self, name, before=None):
+        changes = {LABELS[key]: getattr(self, key) - value
+                   for key, value in (before or {}).items() if getattr(self, key) != value}
+        if name == "Zeit" and not changes:
+            return
+        history = self.history
+        if name == "Zeit" and history and history[-1]["event"] == name:
+            previous = history[-1]
+            if previous["at"] // HOUR == self.updated_at // HOUR:
+                for key, delta in previous["changes"].items():
+                    changes[key] = changes.get(key, 0) + delta
+                history = history[:-1]
+        self.history = [*history[-9:], {"at": self.updated_at, "event": name, "changes": changes}]
+
     @classmethod
     def hatch_egg(cls, now):
         """Start a new life cycle."""
-        return cls(now, 0, stage_deadline(0, now))
+        pet = cls(now, 0, stage_deadline(0, now))
+        pet.record("Neues Ei")
+        return pet
 
     @property
     def active(self):
@@ -59,7 +91,7 @@ class Pet:
     @property
     def sick(self):
         """Whether the pet can receive medicine."""
-        return 0 < self.stage < len(STAGES) - 1 and self.life <= 4
+        return 0 < self.stage < len(STAGES) - 1 and (self.life <= 4 or self.ill)
 
     @property
     def available_actions(self):
@@ -70,7 +102,9 @@ class Pet:
             return ["new_egg"]
         if self.sleeping:
             return ["light"]
-        actions = ["feed", "snack", "play", "learn", "light"]
+        actions = ["feed", "snack", "play", "light"]
+        if self.happiness >= 3 and self.weight < 10 and self.discipline < 10:
+            actions.append("learn")
         if self.dirty:
             actions.append("clean")
         if self.sick:
@@ -84,6 +118,7 @@ class Pet:
         while self.deadline is not None and self.deadline <= now:
             boundary = self.deadline
             self._decay(boundary)
+            before = self.snapshot()
             self.stage += 1
             if self.stage == len(STAGES) - 1:
                 self.deadline = None
@@ -91,27 +126,57 @@ class Pet:
                 self.dirty = False
                 self.digestion_left = None
                 self.life = 0
+                self.dirty_due = None
             else:
                 self.deadline = stage_deadline(self.stage, boundary)
+            self.record(("Ei", "Baby", "Kind", "Teenager", "Erwachsen", "Opa", "Lebenszyklus beendet")[self.stage], before)
         self._decay(now)
 
     def _decay(self, until):
-        elapsed = until - self.updated_at
-        self.updated_at = until
-        if not self.active:
-            return
-        hours = elapsed / HOUR
-        self.hunger = stat(self.hunger - hours)
-        self.happiness = stat(self.happiness - 0.5 * hours)
-        self.life = stat(self.life - hours)
-        if self.digestion_left is not None:
-            self.digestion_left -= elapsed
-            if self.digestion_left <= 0:
-                self.dirty = True
-                self.digestion_left = None
+        if self.dirty and self.dirty_due is None and not self.ill:
+            # Older saves did not store the time when droppings appeared.
+            self.dirty_due = self.updated_at + uniform(5, 6) * HOUR
+        while self.updated_at < until:
+            end = until
+            if self.dirty_due is not None:
+                end = min(end, self.dirty_due)
+            if self.active:
+                end = min(end, (self.updated_at // HOUR + 1) * HOUR)
+                if self.discipline:
+                    end = min(end, self.updated_at + self.forgetting_left)
+                if self.digestion_left is not None:
+                    end = min(end, self.updated_at + self.digestion_left)
+            elapsed = end - self.updated_at
+            self.updated_at = end
+            if self.active:
+                before = self.snapshot()
+                hours = elapsed / HOUR
+                self.hunger = stat(self.hunger - HUNGER_RATE[self.stage] * hours)
+                self.happiness = stat(self.happiness - 0.5 * hours)
+                self.life = stat(self.life - hours)
+                if self.discipline:
+                    self.forgetting_left -= elapsed
+                    if self.forgetting_left < 0.000001:
+                        self.discipline -= 1
+                        self.forgetting_left = 10 * HOUR
+                self.record("Zeit", before)
+                if self.digestion_left is not None:
+                    self.digestion_left -= elapsed
+                    if self.digestion_left < 0.000001:
+                        self.dirty = True
+                        self.digestion_left = None
+                        self.dirty_due = end + uniform(5, 6) * HOUR
+                        self.record("Kot abgesetzt")
+            if self.dirty_due is not None and end >= self.dirty_due:
+                self.ill = True
+                self.dirty_due = None
+                self.record("Krank durch Kot")
 
     def care(self, action):
-        """Apply an action already checked against available_actions."""
+        """Apply one available action."""
+        if action not in self.available_actions:
+            raise ValueError(f"Unavailable care action: {action}")
+        before = self.snapshot()
         if action in ("feed", "snack"):
             self.weight += 1
             if not self.dirty and self.digestion_left is None:
@@ -128,10 +193,20 @@ class Pet:
                 self.weight *= 0.95
             case "clean":
                 self.dirty = False
+                self.dirty_due = None
             case "medicine":
                 self.life = stat(self.life + 2)
-                self.discipline = stat(self.discipline + 1)
+                self.ill = False
+                if self.dirty and self.dirty_due is None:
+                    self.dirty_due = self.updated_at + uniform(5, 6) * HOUR
             case "learn":
                 self.discipline = stat(self.discipline + 1)
+                self.happiness = stat(self.happiness - choice((1, 2)))
+                self.lessons = [t for t in self.lessons if t > self.updated_at - HOUR] + [self.updated_at]
+                if len(self.lessons) >= 3:
+                    self.ill = True
+                    self.lessons = []
+                    self.record("Krank durch zu viel Lernen")
             case "light":
                 self.sleeping = not self.sleeping
+        self.record(ACTION_NAMES[action], before)
