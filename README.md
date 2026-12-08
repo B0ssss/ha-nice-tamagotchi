@@ -22,7 +22,7 @@ Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden 
 
 Unter **Einstellungen → Geräte & Dienste → Nice Tamagotchi → Konfigurieren** kannst du einen Temperaturfühler, einen Helligkeitssensor in Lux und eine Ein/Aus-Entität für Regen auswählen. Alle drei Felder sind optional und gelten für Kompakt, Minimal und Detail.
 
-Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang und öffnet einen blauen Regenschirm. Unter 50 Lux wird die Figur dunkler und trägt eine Laterne. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
+Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang und öffnet einen blauen Regenschirm. In der Detailkarte scheint das Licht durch das Fenster des Pixelzimmers. Mit steigenden Luxwerten wird der Himmel heller (bis 2.000 Lux). Die Katzenlampe auf dem Regal leuchtet bei weniger als 50 Lux, sofern das Spiellicht eingeschaltet ist. Ab 50 Lux oder bei ausgeschaltetem Spiellicht erlischt sie. Ohne gültigen Luxwert zeigt das Fenster von 07:00 bis vor 20:00 Uhr Tageslicht, sonst Nacht. Die Regel schaltet ausschließlich die Lampe im Widget. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
 
 Im visuellen Editor jeder Karte kannst du den Rahmen ausblenden und für den Hintergrund Theme-Farbe, Transparenz oder eine eigene Farbe wählen.
 
@@ -39,11 +39,11 @@ Die Dauer wird beim Eintritt in jede Phase aus dem Zeitbereich gezogen und gespe
 | Erwachsen | 13 bis 17 Tage |
 | Opa | 4 bis 6 Tage |
 
-Hunger, Glück, Leben und Energie starten bei 10, die Disziplin bei 0 und das Gewicht bei 1 kg. Ein höherer Hungerwert steht für ein satteres Haustier. Die fünf Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
+Hunger, Glücklich, Leben und Energie starten bei 10, die Disziplin bei 0 und das Gewicht bei 1 kg. Ein höherer Hungerwert steht für ein satteres Haustier. Die fünf Spielwerte bleiben zwischen 0 und 10. Das Gewicht wird separat geführt.
 
 ### Werteverlust und Verdauung
 
-| Phase oder Vorgang | Hunger pro Wachstunde | Glück pro Wachstunde | Leben pro Wachstunde bei leerem Hunger | Disziplin |
+| Phase oder Vorgang | Hunger pro Wachstunde | Glücklich pro Wachstunde | Leben pro Wachstunde bei leerem Hunger | Disziplin |
 | --- | ---: | ---: | ---: | --- |
 | Ei | 0 | 0 | 0 | 0 |
 | Baby | −2 | −0,5 | −0,5 | −1 je 10 Wachstunden bei vorhandener Disziplin |
@@ -64,11 +64,11 @@ Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verst
 | Aktion | Wirkung |
 | --- | --- |
 | Füttern | Hunger +2, Gewicht +0,1 kg |
-| Snack geben | Hunger +1, Glück +2, Gewicht +0,3 kg. Leben bleibt gleich. |
-| Spielen | Glück +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie. |
+| Snack geben | Hunger +1, Glücklich +2, Gewicht +0,3 kg. Leben bleibt gleich. |
+| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie. |
 | Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. |
 | Medizin geben | Bei Krankheit Leben +2, ab Disziplin 8 Leben +3 (maximal 10). Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
-| Lernen | Disziplin +1, Energie −0,5, Glück zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glück, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
+| Lernen | Disziplin +1, Energie −0,5, Glücklich zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glücklich, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
 | Licht an oder aus | Licht aus legt das Haustier schlafen. Mit Licht an wacht es frühestens nach zwei Stunden auf. Nach erholsamem Schlaf kann es beim Aufwachen 1 Leben zurückgewinnen. |
 | Neues Ei | Startet nach der Opa-Phase einen neuen Lebenszyklus. |
 
@@ -78,14 +78,15 @@ Geht das Tier mit mindestens **5 von 10 Hungerpunkten** schlafen und schläft **
 
 ### Gewicht
 
-Das Tier schlüpft mit **1 kg**. Jede Mahlzeit erhöht sein Gewicht um **0,1 kg**, jeder Snack um **0,3 kg**. Beim Spielen verliert es **5 % seines aktuellen Gewichts**. Ab **10 kg** ist Lernen gesperrt. Sobald das Gewicht wieder unter 10 kg liegt, kann es bei ausreichend Energie und Glück sowie Disziplin unter 10 wieder lernen.
+Das Tier schlüpft mit **1 kg**. Jede Mahlzeit erhöht sein Gewicht um **0,1 kg**, jeder Snack um **0,3 kg**. Beim Spielen verliert es **5 % seines aktuellen Gewichts**. Ab **10 kg** ist Lernen gesperrt. Sobald das Gewicht wieder unter 10 kg liegt, kann es bei ausreichend Energie und Glücklich sowie Disziplin unter 10 wieder lernen.
 
 Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier am dünnsten, bei **10 kg** am dicksten. Außerhalb dieses Bereichs bleibt die Figur an der jeweiligen Darstellungsgrenze. Das tatsächliche Gewicht siehst du in der Detailkarte.
 
 ### Signale im Widget
 
 - Ein **Fieberthermometer im Mund** zeigt Krankheit an.
-- **Geschlossene Augen und drei schwebende Z** zeigen an, dass das Tier schläft.
+- **Geschlossene Augen und drei zum Mund ausgerichtete Z** zeigen Schlaf an. Bei automatischem Schlaf durch leere Energie erscheint daneben ein Wecker. Sein Zeiger zählt die zweistündige Erholung rückwärts herunter. Nach einer Stunde zeigt er nach unten. Die Detailkarte nennt auch die verbleibenden Minuten.
+- Das wache Tier grüßt zwischen 05:00 und 10:00 Uhr mit **„Moin“**, bis du zum ersten Mal in diesem Zeitfenster eine Pflegeaktion ausführst. Von 21:00 Uhr bis Mitternacht sagt es **„gn8“**. Es gilt die in Home Assistant eingestellte Zeitzone.
 - Ein **Buch in der Hand** bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
 
 ### Energie und Disziplin-Vorteile
@@ -98,10 +99,10 @@ Bei gefülltem Hunger bleibt das Leben im Alltag stabil. Bei leerem Hunger verli
 | --- | --- |
 | 5–7 | Pro neuem Haufen 25 % Chance, ihn nach einer Wachstunde selbst in eine Mülltüte zu packen. |
 | 8–10 | 50 % Chance aufs Selbstaufräumen. Die Tüte ist hygienisch und wartet auf **Aufräumen**. |
-| Ab 6 | Beim ersten Spiel des Tages (Home-Assistant-Zeitzone) zeigt das Tier einen Hüpfer und bekommt +3 Glück. |
+| Ab 6 | Beim ersten Spiel des Tages (Home-Assistant-Zeitzone) zeigt das Tier einen Hüpfer und bekommt +3 Glücklich. |
 | Ab 8 | Medizin gibt +3 Leben bis maximal 10. |
 
-Im Editor der Detailkarte blendet **Namen neben den Pflege-Symbolen anzeigen** die Beschriftung ein oder aus. Die Symbolansicht bietet Tooltips.
+Im Editor der Detailkarte blendet **Namen neben den Pflege-Symbolen anzeigen** die Beschriftung ein oder aus. Ohne Namen rücken die Pflegebuttons als kompakte Symbolreihe zusammen. Ihre Tooltips zeigen die Aktionsnamen. Der Fußball steht für Spielen.
 
 ## Entwicklung
 

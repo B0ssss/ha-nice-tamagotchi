@@ -207,3 +207,30 @@ class PetTests(unittest.TestCase):
         p.care("learn")
         self.assertTrue(p.ill)
         self.assertFalse(p.lesson_warning)
+
+    def test_exhaustion_clock_counts_down_through_restore(self):
+        pet = game.Pet(0, 4, 15 * game.DAY, energy=0.5)
+        pet.advance(game.HOUR)
+        self.assertEqual(pet.exhaustion_minutes, 120)
+        pet.advance(2 * game.HOUR)
+        self.assertEqual(game.Pet(**asdict(pet)).exhaustion_minutes, 60)
+        pet.advance(3 * game.HOUR)
+        self.assertEqual(pet.exhaustion_minutes, 0)
+        pet.care("light")
+        self.assertEqual(pet.exhaustion_minutes, 0)
+
+    def test_greetings_and_interaction(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        def local(hour, day=8):
+            return datetime(2026, 12, day, hour, tzinfo=ZoneInfo("Europe/Berlin"))
+        pet = game.Pet(local(5).timestamp(), 4, None)
+        for hour, expected in [(4,""), (5,"Moin"), (9,"Moin"), (10,""), (20,""), (21,"gn8"), (0,"")]:
+            self.assertEqual(pet.greeting(local(hour), None), expected)
+        pet.care("feed")
+        pet = game.Pet(**asdict(pet))
+        self.assertEqual(pet.last_care_at, local(5).timestamp())
+        self.assertEqual(pet.greeting(local(9), local(5)), "")
+        self.assertEqual(pet.greeting(local(9,9), local(5)), "Moin")
+        pet.care("light")
+        self.assertEqual(pet.greeting(local(21), None), "")

@@ -9,7 +9,7 @@ from .game import CARE_ACTIONS
 ICONS = {
     "feed": "mdi:food-apple",
     "snack": "mdi:cookie",
-    "play": "mdi:ball",
+    "play": "mdi:soccer",
     "clean": "mdi:broom",
     "medicine": "mdi:medical-bag",
     "learn": "mdi:book-open-page-variant",

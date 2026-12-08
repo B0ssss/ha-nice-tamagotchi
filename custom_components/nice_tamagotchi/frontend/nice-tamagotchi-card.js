@@ -5,7 +5,7 @@ const STAGES = {
 const ACTIONS = {
   feed: ["mdi:food-apple", "Füttern"],
   snack: ["mdi:cookie", "Snack geben"],
-  play: ["mdi:ball", "Spielen"],
+  play: ["mdi:soccer", "Spielen"],
   clean: ["mdi:broom", "Aufräumen"],
   medicine: ["mdi:medical-bag", "Medizin geben"],
   learn: ["mdi:book-open-page-variant", "Lernen"],
@@ -14,7 +14,7 @@ const ACTIONS = {
 };
 const STATS = [
   ["energy", "Energie", "#e7a12d"],
-  ["hunger", "Hunger", "#cf751c"], ["happiness", "Glück", "#b74782"],
+  ["hunger", "Hunger", "#cf751c"], ["happiness", "Glücklich", "#b74782"],
   ["life", "Leben", "#2f9171"], ["discipline", "Disziplin", "#547bd1"],
 ];
 const PALETTES = {
@@ -34,9 +34,12 @@ function weatherForPet(states, entities = {}) {
   if (unit === "°F") degrees = (degrees - 32) * 5 / 9;
   if (unit === "K") degrees -= 273.15;
   const lux = numeric(brightness);
-  const dark = lux >= 0 && lux < 50;
+  const hasLux = Number.isFinite(lux) && lux >= 0;
+  const dark = hasLux && lux < 50;
+  const daylight = hasLux ? Math.min(1, Math.log1p(lux) / Math.log1p(2000)) : null;
   const rainy = ["on", "true", "1"].includes(states[entities.rain]?.state?.toLowerCase());
   return {
+    daylight,
     scarf: degrees < 12,
     dark,
     umbrella: rainy ? "rain" : !dark && (degrees >= 26 || lux >= 20000) ? "sun" : "",
@@ -64,16 +67,100 @@ function paintWeather(canvas, stage, weather) {
     pixel(rain ? "#8bd5ff" : "#ffda8b", 20, 2, 7, 2);
     pixel("#624358", 23, 1, 1, 1);
   }
-  if (weather.dark) {
-    ctx.save();
-    ctx.globalCompositeOperation = "source-atop";
-    pixel("rgba(39,35,90,0.34)", 0, 0, 32, 32);
-    ctx.restore();
-    pixel("#9b7344", 2, 9, 5, 6);
-    pixel("#ffdc83", 3, 10, 3, 4);
-    pixel("#fff4b6", 4, 11, 1, 2);
-    pixel("#74536a", 3, 8, 3, 1);
+
+}
+
+function paintRoom(canvas, daylight, lamp) {
+  const c = canvas.getContext("2d");
+  const rect = (x, y, w, h, color) => {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  };
+  const oval = (x, y, rx, ry, color) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+    c.fill();
+  };
+  const gradient = (y, height, top, bottom) => {
+    const g = c.createLinearGradient(0, y, 0, y + height);
+    g.addColorStop(0, top);
+    g.addColorStop(1, bottom);
+    return g;
+  };
+  const glow = (x, y, radius, color) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, color);
+    g.addColorStop(1, "transparent");
+    rect(x-radius, y-radius, radius*2, radius*2, g);
+  };
+  const wood = "#653e54", edge = "#261c37", trim = "#aa6b68";
+  rect(0, 0, 240, 110, gradient(0, 90, "#322641", "#61435b"));
+  rect(0, 83, 240, 27, gradient(83, 27, "#69425c", "#37283f"));
+  rect(0, 81, 240, 3, edge);
+  for (let y = 88; y < 110; y += 7) {
+    rect(0, y, 240, 1, "#54354d");
+    for (let x = (y % 3)*21; x < 240; x += 53) rect(x, y, 1, 7, "#54354d");
   }
+  // The window blends a moonlit skyline into a bright sky as lux rises.
+  rect(8, 2, 61, 58, edge);
+  rect(10, 4, 57, 54, gradient(4, 54, "#141b46", "#54528b"));
+  for (const [x,y] of [[15,18],[31,8],[54,25],[62,11],[23,31],[47,16]]) {
+    rect(x,y,1,3,"#ffe598"); rect(x-1,y+1,3,1,"#ffe598");
+  }
+  oval(48, 18, 5, 6, "#ffe9a7"); oval(46, 16, 5, 5, "#23264d");
+  c.globalAlpha = daylight;
+  rect(10, 4, 57, 54, gradient(4, 54, "#77cafa", "#ffe4aa"));
+  oval(49, 18, 5, 5, "#fff3c1");
+  c.globalAlpha = 1;
+  for (let i=0; i<10; i++) {
+    const h = 4+(i*7)%13;
+    rect(11+i*5.5, 57-h, 6, h, "#40466d");
+  }
+  rect(37, 3, 3, 56, wood); rect(10, 32, 57, 2, wood);
+  rect(6, 58, 65, 3, trim); rect(7, 61, 63, 2, wood);
+  glow(40, 45, 80, `rgba(255,225,164,${daylight*.32})`);
+  // Books, framed paw print, hanging plants and a cushioned bed.
+  rect(181, 50, 55, 42, edge); rect(183, 51, 51, 39, wood);
+  const books = ["#718c88","#b39373","#b55767","#7973ab","#af795b"];
+  for (let row=0; row<2; row++) {
+    const y = 53+row*18;
+    rect(185,y,47,15,"#35283f");
+    for (let i=0; i<8; i++) {
+      const h=7+(i*7+row)%8, x=187+i*5;
+      rect(x,y+15-h,4,h,books[(i+row)%5]); rect(x,y+16-h,3,1,"#d1ad92");
+    }
+    rect(183,y+15,51,2,trim);
+  }
+  rect(172, 8, 14, 17, wood); rect(174, 10, 10, 13, "#8d647d");
+  oval(179,18,3,2,"#5a3d60");
+  for (const x of [176,179,182]) rect(x,14,1,2,"#5a3d60");
+  rect(196,22,44,2,trim); rect(198,24,40,2,wood);
+  function vine(x, y, length) {
+    for(let i=0; i<length; i++) {
+      const a=x+(i%2 ? 2 : -1);
+      rect(x,y+i*4,1,5,"#5d783e");
+      rect(a-1,y+i*4,4,3,i%2 ? "#688647" : "#486746");
+      rect(a,y+i*4+2,2,2,"#77944c");
+    }
+  }
+  for(const [x,n] of [[5,10],[13,5],[21,2],[70,6],[75,3],[212,5],[222,8],[232,6]]) vine(x,0,n);
+  rect(8,80,40,4,edge); rect(9,80,38,2,trim);
+  rect(11,84,3,13,wood); rect(42,84,3,13,wood);
+  rect(19,72,10,8,"#a58cac"); rect(17,70,14,3,"#c6aec4");
+  for(const [x,y] of [[14,64],[18,60],[22,62],[26,61],[30,65]]) {
+    oval(x,y,4,3,"#73934c"); rect(x,y+1,2,6,"#527249");
+  }
+  oval(117,96,59,9,"#49314e"); oval(117,95,57,8,"#c67b8b");
+  oval(117,95,49,6,"#efab87"); oval(117,94,41,4,"#bf7889");
+  oval(207,89,22,10,"#544364"); oval(207,87,22,9,"#ad8abe");
+  oval(207,85,16,5,"#5c526e"); oval(208,86,12,3,"#76678a");
+  // A fixed cat-shaped lamp on the shelf.
+  if (lamp) glow(214,45,20,"rgba(255,184,76,.72)");
+  const shell=lamp ? "#ffc56c" : "#816e84";
+  rect(208,40,12,9,shell); rect(208,38,3,4,shell); rect(217,38,3,4,shell);
+  rect(210,44,2,1,wood); rect(216,44,2,1,wood); rect(213,46,2,1,wood);
+  rect(207,49,14,2,trim);
 }
 
 function paintPet(canvas, stage, sleeping, peeking, weight) {
@@ -163,6 +250,13 @@ function paintCareItems(ctx, stage, sick, book, peeking) {
   }
 }
 
+const ART = {
+  feed:["🍲","#f4b24f"], snack:["🍪","#eb71bc"], play:["⚽","#659df2"],
+  clean:["🧹","#48c9b0"], medicine:["🩹","#eb758f"], learn:["📖","#b284e8"],
+  light:["🌙","#8d86ea"], new_egg:["🥚","#e0af81"],
+};
+const STAT_ICONS = {energy:"lightning-bolt",hunger:"food",happiness:"flower",life:"heart",discipline:"brain"};
+
 class NiceTamagotchiCard extends HTMLElement {
   constructor() {
     super();
@@ -186,6 +280,7 @@ class NiceTamagotchiCard extends HTMLElement {
     this.detail = this.config.mode === "detail";
     this.minimal = this.config.mode === "minimal";
     this.lastHistory = null;
+    this.roomKey = null;
     this.spriteKey = null;
     this.build();
     this.update();
@@ -207,7 +302,7 @@ class NiceTamagotchiCard extends HTMLElement {
   }
 
   build() {
-    const pet = '<div class="sprite" aria-hidden="true"><canvas width="32" height="32"></canvas><i class="dream"><b>Z</b><b>Z</b><b>Z</b></i></div>';
+    const pet = '<div class="sprite" aria-hidden="true"><canvas width="32" height="32"></canvas><i class="dream"><b>Z</b><b>Z</b><b>Z</b></i><strong class="bubble" hidden></strong><i class="alarm" hidden><i></i></i></div>';
     this.shadowRoot.innerHTML = `
       <style>
         [hidden] { display: none !important; }
@@ -262,24 +357,70 @@ class NiceTamagotchiCard extends HTMLElement {
         .actions button:disabled { opacity: .48; cursor: default; }
         .actions ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; }
         .error { color: var(--error-color); overflow-wrap: anywhere; margin-bottom: 0; }
+        ha-card:has(.detail) { background:#141320; color:#f6efff; border-radius:20px; }
+        .detail { padding:clamp(10px,3%,20px); }
+        .pet-head { display:flex; align-items:center; gap:9px; margin-bottom:12px; }
+        .pet-head ha-icon { color:#cea5ff; background:#322449; padding:6px; border-radius:10px; }
+        .pet-head h2 { margin:0; flex:1; }
+        .pet-head .weight { font-size:.8rem; color:#c8b9cf; margin:0; }
+        .habitat { position:relative; isolation:isolate; display:grid; place-items:end center;
+          aspect-ratio:24/11; padding:0; overflow:hidden; border:1px solid #62506c; }
+        .room { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+        .habitat .sprite { width:auto; height:80%; aspect-ratio:1; }
+        .detail .status { color:#d5c6e1; font-size:.8rem; margin:6px 0; }
+        .status:empty { display:none; }
+        .stats { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+        .stat { grid-column:span 2; grid-template-columns:auto 1fr; column-gap:5px;
+          border:1px solid color-mix(in srgb,var(--stat) 50%,#302941);
+          border-radius:13px; padding:6px 8px; background:linear-gradient(130deg,color-mix(in srgb,var(--stat) 17%,#151422),#1b1929); }
+        .stat:nth-child(n+4) { grid-column:span 3; }
+        .stat ha-icon { grid-row:span 2; align-self:center; color:var(--stat); }
+        .stat output { text-align:right; font-weight:700; font-size:.95rem; }
+        .stat meter { grid-column:2; height:6px; }
+        .actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+        .actions button { flex-direction:column; justify-content:center; text-align:center;
+          font-weight:650; font-size:clamp(.72rem,2.4vw,.95rem); padding:9px 3px; border-radius:15px;
+          color:#fcf5ff; border:1px solid color-mix(in srgb,var(--accent) 72%,#504051);
+          background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 28%,#171522),#201d30);
+          box-shadow:inset 0 1px 3px #ffffff18; }
+        .actions button:disabled { opacity:.48; }
+        .actions button:enabled:hover { filter:brightness(1.2); }
+        .actions button:focus-visible { outline:2px solid white; }
+        .art { font:normal 1.65rem/1.1 system-ui; }
+        .actions [data-action=light], .actions [data-action=new_egg] { grid-column:1/-1; flex-direction:row; }
+        .actions.icons { display:flex; flex-wrap:wrap; gap:5px; }
+        .actions.icons button { width:38px; min-height:38px; height:38px; padding:3px; border-radius:10px; }
+        .actions.icons .art { font-size:1.25rem; }
+        .sprite .dream b:first-child { left:56%; top:53%; font-size:.52em; }
+        .sprite .dream b:nth-child(2) { left:65%; top:40%; font-size:.76em; }
+        .sprite .dream b:nth-child(3) { left:75%; top:25%; font-size:1em; }
+        .dream { font-size:10px; }
+        .detail .dream { font-size:clamp(12px,2.8vw,22px); }
+        .bubble { position:absolute; bottom:78%; left:6%; font:bold 9px/1.2 system-ui; color:#352639;
+          background:#fff4df; border:1px solid #382c42; border-radius:6px 6px 1px 6px; padding:1px 3px; }
+        .detail .bubble { font-size:clamp(12px,3vw,20px); padding:3px 8px; }
+        .alarm { position:absolute; right:0; bottom:19%; width:24%; aspect-ratio:1;
+          border-radius:50%; background:conic-gradient(#4c344c 2deg,#ffdfa4 3deg 87deg,#4c344c 90deg,#ffdfa4 93deg 177deg,#4c344c 180deg,#ffdfa4 183deg 267deg,#4c344c 270deg,#ffdfa4 273deg);
+          border:2px solid #a5687b; box-sizing:border-box; box-shadow:-2px -2px #dc8798,2px -2px #dc8798; }
+        .alarm i { position:absolute; left:45%; bottom:50%; width:10%; height:43%; background:#4d3345;
+          transform-origin:50% 100%; transform:rotate(var(--hand)); }
       </style>
       <ha-card>
         ${this.detail ? `
           <div class="detail">
-            <div class="habitat">${pet}</div>
-            <h2 class="name"></h2>
+            <div class="pet-head"><ha-icon icon="mdi:paw"></ha-icon><h2 class="name"></h2><p class="weight secondary"></p></div>
+            <div class="habitat"><canvas class="room" width="240" height="110" aria-hidden="true"></canvas>${pet}</div>
             <p class="status secondary"></p>
-            <p class="weight secondary"></p>
             <div class="stats">
               ${STATS.map(([key, label, color]) => `
-                <div class="stat" data-stat="${key}">
-                  <span>${label}</span><output></output>
+                <div class="stat" data-stat="${key}" title="${label}" style="--stat:${color}">
+                  <ha-icon icon="mdi:${STAT_ICONS[key]}" aria-label="${label}"></ha-icon><output></output>
                   <meter min="0" max="10" aria-label="${label}" style="--stat:${color}"></meter>
                 </div>`).join("")}
             </div>
-            <div class="actions">
+            <div class="actions ${this.config.button_labels === false ? "icons" : ""}">
               ${Object.entries(ACTIONS).map(([key, [icon, label]]) => `
-                <button type="button" data-action="${key}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span></button>
+                <button type="button" data-action="${key}" style="--accent:${ART[key][1]}"><i class="art" aria-hidden="true">${ART[key][0]}</i><span>${label}</span></button>
               `).join("")}
             </div>
             ${this.config.debug ? '<details class="debug"><summary>Debug · Letzte Ereignisse</summary><ol></ol></details>' : ""}
@@ -291,7 +432,7 @@ class NiceTamagotchiCard extends HTMLElement {
           </button>`}
       </ha-card>`;
     this.elements = {};
-    for (const selector of ["canvas", ".compact", ".name", ".status", ".habitat", ".weight", ".error"]) {
+    for (const selector of [".sprite canvas", ".room", ".bubble", ".alarm", ".compact", ".name", ".status", ".habitat", ".weight", ".error"]) {
       this.elements[selector] = this.shadowRoot.querySelector(selector);
     }
     const card = this.shadowRoot.querySelector("ha-card");
@@ -342,14 +483,34 @@ class NiceTamagotchiCard extends HTMLElement {
     const stage = available ? entity.state : "egg";
     const sleep = Boolean(attributes.sleeping);
     const status = [
-      !this.detail && STAGES[stage], sleep && "Schläft", attributes.lesson_warning && "Weitere Lektion macht krank", attributes.sick && "Krank", attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
+      !this.detail && STAGES[stage], sleep && "Schläft", attributes.lesson_warning && "Weitere Lektion macht krank", attributes.sick && "Krank", attributes.exhaustion_minutes > 0 && `Noch ${attributes.exhaustion_minutes} Min. Schlaf`, attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
     ].filter(Boolean);
     this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
     this.elements[".compact"]?.setAttribute("aria-label",
       [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
-    const canvas = this.elements.canvas;
+    const canvas = this.elements[".sprite canvas"];
+    const bubble = this.elements[".bubble"];
+    bubble.textContent = attributes.greeting || "";
+    bubble.hidden = !bubble.textContent;
+    const minutes = Number(attributes.exhaustion_minutes) || 0;
+    const alarm = this.elements[".alarm"];
+    alarm.hidden = !sleep || minutes <= 0;
+    alarm.style.setProperty("--hand", (minutes * 3) + "deg");
+    alarm.title = minutes + " Minuten bis zur Erholung";
     const weather = weatherForPet(this.homeAssistant?.states ?? {}, attributes.environment_entities);
+    if (this.detail) {
+      const hour = Number(new Intl.DateTimeFormat("de-DE", {
+        hour:"numeric", hourCycle:"h23", timeZone:this.homeAssistant?.config?.time_zone,
+      }).format(new Date()));
+      const day = weather.daylight ?? (hour >= 7 && hour < 20 ? .85 : .05);
+      const lamp = attributes.light_on !== false && (weather.daylight === null ? day < .5 : weather.dark);
+      const roomKey = [day, lamp].join(":");
+      if (this.roomKey !== roomKey) {
+        paintRoom(this.elements[".room"], day, lamp);
+        this.roomKey = roomKey;
+      }
+    }
     const spriteKey = [stage, sleep, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
@@ -407,6 +568,7 @@ class NiceTamagotchiCard extends HTMLElement {
         || !attributes.available_actions?.includes(action)
         || !this.homeAssistant.states[this.buttonEntity(action)];
       if (action === "light") {
+        button.querySelector(".art").textContent = (attributes.light_on ?? !sleep) ? "🌙" : "☀️";
         button.querySelector("span").textContent = (attributes.light_on ?? !sleep) ? "Licht aus" : "Licht an";
       }
       const label = button.querySelector("span");

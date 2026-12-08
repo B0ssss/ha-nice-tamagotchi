@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from dataclasses import dataclass, field
+from math import ceil
 from random import choice, random, uniform
 
 HOUR = 3600
@@ -31,7 +32,7 @@ def stat(value):
     return min(10, max(0, value))
 
 
-LABELS = dict(hunger="Hunger", happiness="Glück", life="Leben",
+LABELS = dict(hunger="Hunger", happiness="Glücklich", life="Leben",
               discipline="Disziplin", weight="Gewicht", energy="Energie")
 ACTION_NAMES = dict(feed="Gefüttert", snack="Snack", play="Gespielt", clean="Aufgeräumt",
                     medicine="Medizin", learn="Gelernt", light="Licht gewechselt")
@@ -69,7 +70,33 @@ class Pet:
     last_play_day: str = ""
     trick_at: float | None = None
 
+    last_care_at: float | None = None
+
+    @property
+    def exhaustion_minutes(self):
+        """Remaining mandatory rest after energy reached zero."""
+        if self.sleeping and self.energy == 0 and self.rested_at is not None:
+            return max(0, ceil((self.rested_at - self.updated_at) / 60))
+        return 0
+
+    def greeting(self, local_now, local_last_care):
+        if not self.active:
+            return ""
+        if 5 <= local_now.hour < 10:
+            if (local_last_care is None or local_last_care.date() != local_now.date()
+                    or local_last_care.hour < 5):
+                return "Moin"
+        if local_now.hour >= 21:
+            return "gn8"
+        return ""
+
     def __post_init__(self):
+        if any("Glück" in item["changes"] for item in self.history):
+            self.history = [
+                {**item, "changes": {("Glücklich" if k == "Glück" else k): v
+                                     for k, v in item["changes"].items()}}
+                for item in self.history
+            ]
         if self.sleeping and self.rested_at is None:
             # Previously only switching the light off could initiate sleep.
             self.light_on = False
@@ -259,6 +286,7 @@ class Pet:
         """Apply one available action."""
         if action not in self.available_actions:
             raise ValueError(f"Unavailable care action: {action}")
+        self.last_care_at = self.updated_at
         before = self.snapshot()
         event = ACTION_NAMES[action]
         was_sick = self.sick

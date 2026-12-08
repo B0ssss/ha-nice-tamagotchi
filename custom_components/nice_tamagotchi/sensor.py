@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import PetConfigEntry
@@ -61,6 +62,12 @@ class PetSensor(SensorEntity):
     def extra_state_attributes(self):
         pet = self.runtime.pet
         return {
+            "greeting": pet.greeting(
+                dt_util.as_local(datetime.fromtimestamp(pet.updated_at, UTC)),
+                dt_util.as_local(datetime.fromtimestamp(pet.last_care_at, UTC))
+                if pet.last_care_at is not None else None,
+            ),
+            "exhaustion_minutes": pet.exhaustion_minutes,
             "environment_entities": dict(self.entry.options),
             "history": pet.history,
             "pet_name": self.pet_name,
