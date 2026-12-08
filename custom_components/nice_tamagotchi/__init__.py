@@ -53,7 +53,7 @@ class PetRuntime:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN, translation_key="action_unavailable"
                 )
-            if action == "new_egg":
+            if action == "new_egg" or (action == "clean" and updated.deadline is None):
                 updated = Pet.hatch_egg(now)
             else:
                 updated.care(action, dt_util.now().date().isoformat())

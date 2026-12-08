@@ -46,7 +46,7 @@ function weatherForPet(states, entities = {}) {
   };
 }
 
-function paintWeather(canvas, stage, weather) {
+function paintWeather(canvas, stage, weather, detail, lantern) {
   if (stage === "ended") return;
   const ctx = canvas.getContext("2d");
   const pixel = (color, x, y, w, h) => {
@@ -59,7 +59,14 @@ function paintWeather(canvas, stage, weather) {
     pixel("#ee7783", 9, y, 4, 1);
     pixel("#d95068", 10, y + 2, 3, 3);
   }
-  if (weather.umbrella) {
+  if (lantern && stage !== "egg") {
+    pixel("#77566a", 3, 16, 5, 2);
+    pixel("#af8052", 2, 18, 7, 7);
+    pixel("#ffda78", 3, 19, 5, 5);
+    pixel("#fff7be", 5, 20, 2, 3);
+    pixel("#77566a", 2, 25, 7, 1);
+  }
+  if (weather.umbrella && !(detail && weather.umbrella === "rain")) {
     const rain = weather.umbrella === "rain";
     pixel("#624358", 23, 5, 1, 13);
     pixel(rain ? "#366bba" : "#c35736", 15, 5, 17, 2);
@@ -70,7 +77,14 @@ function paintWeather(canvas, stage, weather) {
 
 }
 
-function paintRoom(canvas, daylight, lamp) {
+// Coordinates are in the same 240 × 110 grid as the room canvas.
+function scenePoints(kind, points) {
+  return `<div aria-hidden="true" class="effects ${kind}" hidden>${points.map(([x,y], i) =>
+    `<i style="left:${100*x/240}%;top:${100*y/110}%;animation-delay:-${i*.69}s"></i>`
+  ).join("")}</div>`;
+}
+
+function paintRoom(canvas, daylight, lamp, night, rain, christmas) {
   const c = canvas.getContext("2d");
   const rect = (x, y, w, h, color) => {
     c.fillStyle = color;
@@ -105,14 +119,21 @@ function paintRoom(canvas, daylight, lamp) {
   // The window blends a moonlit skyline into a bright sky as lux rises.
   rect(8, 2, 61, 58, edge);
   rect(10, 4, 57, 54, gradient(4, 54, "#141b46", "#54528b"));
-  for (const [x,y] of [[15,18],[31,8],[54,25],[62,11],[23,31],[47,16]]) {
-    rect(x,y,1,3,"#ffe598"); rect(x-1,y+1,3,1,"#ffe598");
-  }
-  oval(48, 18, 5, 6, "#ffe9a7"); oval(46, 16, 5, 5, "#23264d");
   c.globalAlpha = daylight;
   rect(10, 4, 57, 54, gradient(4, 54, "#77cafa", "#ffe4aa"));
-  oval(49, 18, 5, 5, "#fff3c1");
   c.globalAlpha = 1;
+  if (rain) {
+    const cloud = night ? "#55526c" : "#8996a9";
+    for (const [x,y] of [[21,14],[32,17],[46,14],[54,18]]) {
+      oval(x,y,10,5,cloud);
+      oval(x+3,y-3,6,5,cloud);
+    }
+  } else if (night) {
+    oval(48,18,5,6,"#ffe9a7");
+    oval(46,16,5,5,"#23264d");
+  } else {
+    oval(49,18,5,5,"#fff3c1");
+  }
   for (let i=0; i<10; i++) {
     const h = 4+(i*7)%13;
     rect(11+i*5.5, 57-h, 6, h, "#40466d");
@@ -155,6 +176,15 @@ function paintRoom(canvas, daylight, lamp) {
   oval(117,95,49,6,"#efab87"); oval(117,94,41,4,"#bf7889");
   oval(207,89,22,10,"#544364"); oval(207,87,22,9,"#ad8abe");
   oval(207,85,16,5,"#5c526e"); oval(208,86,12,3,"#76678a");
+  if (christmas) {
+    rect(62,78,4,11,"#885d48");
+    for (const [top,width,height] of [[51,10,14],[58,16,16],[66,22,17]]) {
+      for (let y=0; y<height; y+=2) {
+        const half=1+Math.floor(y*width/(2*height));
+        rect(64-half,top+y,half*2,2, y%6 ? "#317354" : "#39825b");
+      }
+    }
+  }
   // A fixed cat-shaped lamp on the shelf.
   if (lamp) glow(214,45,20,"rgba(255,184,76,.72)");
   const shell=lamp ? "#ffc56c" : "#816e84";
@@ -255,7 +285,7 @@ const ART = {
   clean:["🧹","#48c9b0"], medicine:["🩹","#eb758f"], learn:["📖","#b284e8"],
   light:["🌙","#8d86ea"], new_egg:["🥚","#e0af81"],
 };
-const STAT_ICONS = {energy:"lightning-bolt",hunger:"food",happiness:"flower",life:"heart",discipline:"brain"};
+const STAT_ICONS = {energy:"lightning-bolt",hunger:"food",happiness:"dice-5",life:"heart",discipline:"brain"};
 
 class NiceTamagotchiCard extends HTMLElement {
   constructor() {
@@ -404,12 +434,29 @@ class NiceTamagotchiCard extends HTMLElement {
           border:2px solid #a5687b; box-sizing:border-box; box-shadow:-2px -2px #dc8798,2px -2px #dc8798; }
         .alarm i { position:absolute; left:45%; bottom:50%; width:10%; height:43%; background:#4d3345;
           transform-origin:50% 100%; transform:rotate(var(--hand)); }
+        .effects { position:absolute; inset:0; pointer-events:none; }
+        .effects i { position:absolute; width:.8%; aspect-ratio:1; background:#fff3ce;
+          box-shadow:0 0 3px #ffe4ae; animation:shimmer 3.1s ease-in-out infinite alternate; }
+        .lights i { border-radius:50%; background:#fff2ca; box-shadow:0 0 4px 1px #ffdb8d; }
+        .drops { clip-path:inset(3.7% 72.1% 48.1% 4.2%); }
+        .drops i { width:.52%; height:3%; background:#c5e0f9; border-radius:80%;
+          box-shadow:none; animation:slide 2.8s linear infinite; }
+        @keyframes shimmer { from {opacity:.38} to {opacity:1} }
+        @keyframes slide { from {transform:translateY(-120%)} to {transform:translateY(1650%)} }
+        @media (prefers-reduced-motion:reduce) {
+          .effects i {animation:none} .drops i:nth-child(odd) {transform:translateY(540%)}
+          .drops i:nth-child(even) {transform:translateY(950%)}
+        }
       </style>
       <ha-card>
         ${this.detail ? `
           <div class="detail">
-            <div class="pet-head"><ha-icon icon="mdi:paw"></ha-icon><h2 class="name"></h2><p class="weight secondary"></p></div>
-            <div class="habitat"><canvas class="room" width="240" height="110" aria-hidden="true"></canvas>${pet}</div>
+            <div class="pet-head"><ha-icon icon="mdi:paw"></ha-icon><h2 class="name"></h2><p class="weight secondary" title="Gewicht"><ha-icon icon="mdi:weight-kilogram" aria-label="Gewicht"></ha-icon> <span></span></p></div>
+            <div class="habitat"><canvas class="room" width="240" height="110" aria-hidden="true"></canvas>
+              ${scenePoints("stars", [[15,18],[31,8],[54,25],[62,11],[23,31]])}
+              ${scenePoints("drops", [[14,5],[21,5],[29,5],[35,5],[44,5],[52,5],[63,5]])}
+              ${scenePoints("lights", [[64,54],[62,60],[66,64],[60,69],[68,72],[63,75],[57,79],[70,80]])}
+              ${pet}</div>
             <p class="status secondary"></p>
             <div class="stats">
               ${STATS.map(([key, label, color]) => `
@@ -432,7 +479,7 @@ class NiceTamagotchiCard extends HTMLElement {
           </button>`}
       </ha-card>`;
     this.elements = {};
-    for (const selector of [".sprite canvas", ".room", ".bubble", ".alarm", ".compact", ".name", ".status", ".habitat", ".weight", ".error"]) {
+    for (const selector of [".sprite canvas", ".room", ".bubble", ".alarm", ".compact", ".name", ".status", ".habitat", ".weight span", ".error"]) {
       this.elements[selector] = this.shadowRoot.querySelector(selector);
     }
     const card = this.shadowRoot.querySelector("ha-card");
@@ -485,7 +532,8 @@ class NiceTamagotchiCard extends HTMLElement {
     const status = [
       !this.detail && STAGES[stage], sleep && "Schläft", attributes.lesson_warning && "Weitere Lektion macht krank", attributes.sick && "Krank", attributes.exhaustion_minutes > 0 && `Noch ${attributes.exhaustion_minutes} Min. Schlaf`, attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
     ].filter(Boolean);
-    this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
+    this.elements[".name"].textContent = [attributes.pet_name ?? "Tamagotchi",
+      this.detail && available && STAGES[stage]].filter(Boolean).join(" · ");
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
     this.elements[".compact"]?.setAttribute("aria-label",
       [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
@@ -499,25 +547,34 @@ class NiceTamagotchiCard extends HTMLElement {
     alarm.style.setProperty("--hand", (minutes * 3) + "deg");
     alarm.title = minutes + " Minuten bis zur Erholung";
     const weather = weatherForPet(this.homeAssistant?.states ?? {}, attributes.environment_entities);
+    const localParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone:this.homeAssistant?.config?.time_zone, month:"numeric", day:"numeric",
+      hour:"numeric", hourCycle:"h23",
+    }).formatToParts(new Date());
+    const local = Object.fromEntries(localParts.map(({type,value}) => [type,Number(value)]));
+    const sun = this.homeAssistant?.states?.["sun.sun"]?.state;
+    const night = sun === "below_horizon" || (sun !== "above_horizon" && (local.hour < 7 || local.hour >= 20));
     if (this.detail) {
-      const hour = Number(new Intl.DateTimeFormat("de-DE", {
-        hour:"numeric", hourCycle:"h23", timeZone:this.homeAssistant?.config?.time_zone,
-      }).format(new Date()));
-      const day = weather.daylight ?? (hour >= 7 && hour < 20 ? .85 : .05);
+      const rain = weather.umbrella === "rain";
+      const christmas = this.config.celebrate === true && local.month === 12 && local.day <= 26;
+      const day = weather.daylight ?? (night ? .05 : .85);
       const lamp = attributes.light_on !== false && (weather.daylight === null ? day < .5 : weather.dark);
-      const roomKey = [day, lamp].join(":");
+      const roomKey = [day, lamp, night, rain, christmas].join(":");
       if (this.roomKey !== roomKey) {
-        paintRoom(this.elements[".room"], day, lamp);
+        paintRoom(this.elements[".room"], day, lamp, night, rain, christmas);
+        this.shadowRoot.querySelector(".drops").hidden = !rain;
+        this.shadowRoot.querySelector(".stars").hidden = !night || rain;
+        this.shadowRoot.querySelector(".lights").hidden = !christmas;
         this.roomKey = roomKey;
       }
     }
-    const spriteKey = [stage, sleep, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
+    const spriteKey = [stage, sleep, night, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
       canvas.parentElement.dataset.stage = stage;
       canvas.parentElement.classList.toggle("asleep", sleep);
       paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1);
-      paintWeather(canvas, stage, weather);
+      paintWeather(canvas, stage, weather, this.detail, !this.detail && night);
       if (attributes.dirty || attributes.bag) {
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = attributes.bag ? "#3d6261" : "#805437";
@@ -529,7 +586,7 @@ class NiceTamagotchiCard extends HTMLElement {
           ctx.fillRect(26, 15, 4, 1);
         }
       }
-      paintCareItems(canvas.getContext("2d"), stage, attributes.sick, attributes.lesson_warning, this.minimal);
+      paintCareItems(canvas.getContext("2d"), stage, attributes.sick, this.detail && attributes.lesson_warning, this.minimal);
     }
     if (this.lastTrick != null && attributes.trick_at && this.lastTrick !== attributes.trick_at &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -553,8 +610,8 @@ class NiceTamagotchiCard extends HTMLElement {
       log.replaceChildren(...rows);
     }
     this.elements[".habitat"].classList.toggle("sleeping", sleep);
-    this.elements[".weight"].textContent = available
-      ? `Gewicht ${Number(attributes.weight).toLocaleString("de-DE")} kg` : "";
+    this.elements[".weight span"].textContent = available
+      ? `${Number(attributes.weight).toLocaleString("de-DE")} kg` : "";
     for (const row of this.statRows) {
       const value = Number(attributes[row.dataset.stat]);
       row.querySelector("meter").value = Number.isFinite(value) ? value : 0;
@@ -563,7 +620,7 @@ class NiceTamagotchiCard extends HTMLElement {
     }
     for (const button of this.buttons) {
       const action = button.dataset.action;
-      button.hidden = action === "new_egg" && stage !== "ended";
+      button.hidden = action === "new_egg";
       button.disabled = !available || this.busy.size > 0
         || !attributes.available_actions?.includes(action)
         || !this.homeAssistant.states[this.buttonEntity(action)];
@@ -607,8 +664,13 @@ class NiceTamagotchiEditor extends HTMLElement {
     root.innerHTML = `
       <style>
         label { display:grid; gap:5px; margin:12px 0; color:var(--primary-text-color); }
-        [hidden] { display:none; }
+        [hidden] { display:none !important; }
         label:has(input[type="checkbox"]) { display:flex; align-items:center; gap:8px; }
+        input[role="switch"] { appearance:none; padding:0; position:relative; cursor:pointer;
+          width:34px; height:20px; border-radius:12px; background:#777; }
+        input[role="switch"]::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:white; }
+        input[role="switch"]:checked { background:var(--primary-color,#7462bf); }
+        input[role="switch"]:checked::after { left:16px; }
         input[type="color"] { min-width:64px; height:38px; }
         input,select { font:inherit; padding:9px; color:inherit; background:var(--card-background-color);
           border:1px solid var(--divider-color); border-radius:6px; }
@@ -626,8 +688,11 @@ class NiceTamagotchiEditor extends HTMLElement {
           <label><input data-setting="show_state" type="checkbox">Zustand anzeigen</label>
         </div>
       </div>
+      <div id="detail-fields">
+      <label><input data-setting="celebrate" role="switch" type="checkbox">Feste feiern</label>
       <label id="labels-field"><input data-setting="button_labels" type="checkbox">Namen neben den Pflege-Symbolen anzeigen</label>
       <label id="debug-field"><input data-setting="debug" type="checkbox">Debug-Protokoll anzeigen</label>
+      </div>
       <label>Klickaktion<select id="action"><option value="navigate">Link oder Bubble-Popup öffnen</option><option value="none">Keine Aktion</option></select></label>
       <label>Ziel (Popup-Hash oder Dashboard-Pfad)<input id="path" placeholder="#tamagotchi"></label>`;
     this.settings = [...root.querySelectorAll("[data-setting]")];
@@ -652,12 +717,11 @@ class NiceTamagotchiEditor extends HTMLElement {
   setConfig(config) {
     this.config = config;
     this.mode.value = config.mode ?? "compact";
-    this.shadowRoot.querySelector("#labels-field").hidden = this.mode.value !== "detail";
-    this.shadowRoot.querySelector("#debug-field").hidden = this.mode.value !== "detail";
+    this.shadowRoot.querySelector("#detail-fields").hidden = this.mode.value !== "detail";
     this.shadowRoot.querySelector("#compact-fields").hidden = this.mode.value !== "compact";
     for (const control of this.settings) {
       const key = control.dataset.setting;
-      if (control.type === "checkbox") control.checked = key === "debug" ? config.debug === true : config[key] !== false;
+      if (control.type === "checkbox") control.checked = ["debug","celebrate"].includes(key) ? config[key] === true : config[key] !== false;
       else control.value = config[key] ?? (key === "background" ? "theme" : "#282828");
       if (key === "background_color") control.parentElement.hidden = config.background !== "color";
     }

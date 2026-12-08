@@ -31,7 +31,7 @@ class PetTests(unittest.TestCase):
             self.assertEqual(self.pet.stage, stage)
             self.pet = game.Pet(**asdict(self.pet))
             self.pet.advance(cursor)
-        self.assertEqual(self.pet.available_actions, ["new_egg"])
+        self.assertEqual(self.pet.available_actions, ["clean", "new_egg"])
 
         self.pet = game.Pet.hatch_egg(0)
         self.pet.advance(cursor + game.DAY)

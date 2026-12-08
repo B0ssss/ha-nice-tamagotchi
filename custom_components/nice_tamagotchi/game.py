@@ -177,7 +177,7 @@ class Pet:
         if self.stage == 0:
             return []
         if self.stage == len(STAGES) - 1:
-            return ["new_egg"]
+            return ["clean", "new_egg"]
         if self.sleeping:
             return ["light"]
         actions = ["feed", "snack", "light"]

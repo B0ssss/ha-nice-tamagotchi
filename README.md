@@ -22,7 +22,9 @@ Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden 
 
 Unter **Einstellungen → Geräte & Dienste → Nice Tamagotchi → Konfigurieren** kannst du einen Temperaturfühler, einen Helligkeitssensor in Lux und eine Ein/Aus-Entität für Regen auswählen. Alle drei Felder sind optional und gelten für Kompakt, Minimal und Detail.
 
-Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang und öffnet einen blauen Regenschirm. In der Detailkarte scheint das Licht durch das Fenster des Pixelzimmers. Mit steigenden Luxwerten wird der Himmel heller (bis 2.000 Lux). Die Katzenlampe auf dem Regal leuchtet bei weniger als 50 Lux, sofern das Spiellicht eingeschaltet ist. Ab 50 Lux oder bei ausgeschaltetem Spiellicht erlischt sie. Ohne gültigen Luxwert zeigt das Fenster von 07:00 bis vor 20:00 Uhr Tageslicht, sonst Nacht. Die Regel schaltet ausschließlich die Lampe im Widget. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
+Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang. In der Kompaktansicht trägt das Tier einen blauen Regenschirm. Im Zimmer laufen stattdessen Tropfen an der Scheibe herunter, und Wolken verdecken Sonne oder Mond. In klaren Nächten funkeln Sterne im Fenster. In der Kompaktansicht trägt das Tier nachts eine Laterne. In der Detailkarte scheint das Licht durch das Fenster des Pixelzimmers. Mit steigenden Luxwerten wird der Himmel heller (bis 2.000 Lux). Die Katzenlampe auf dem Regal leuchtet bei weniger als 50 Lux, sofern das Spiellicht eingeschaltet ist. Ab 50 Lux oder bei ausgeschaltetem Spiellicht erlischt sie. Tag und Nacht richten sich nach `sun.sun`. Ist diese Entität nicht verfügbar, gilt von 07:00 bis vor 20:00 Uhr Ortszeit als Tag. Ohne gültigen Luxwert richtet sich auch die Fensterhelligkeit danach. Die Regel schaltet ausschließlich die Lampe im Widget. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
+
+Mit dem Schalter **Feste feiern** im Editor der Detailkarte erscheint vom **1. bis einschließlich 26. Dezember** ein Tannenbaum mit warmweiß funkelnden Lichtern. Die Option ist anfangs ausgeschaltet. Neben dem Namen steht die Lebensphase. Ein Gewichtssymbol kennzeichnet die Kilogrammangabe, ein Würfel den Wert **Glücklich**.
 
 Im visuellen Editor jeder Karte kannst du den Rahmen ausblenden und für den Hintergrund Theme-Farbe, Transparenz oder eine eigene Farbe wählen.
 
@@ -66,11 +68,10 @@ Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verst
 | Füttern | Hunger +2, Gewicht +0,1 kg |
 | Snack geben | Hunger +1, Glücklich +2, Gewicht +0,3 kg. Leben bleibt gleich. |
 | Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie. |
-| Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. |
+| Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. Nach der Opa-Phase entfernt ein Klick den Grabstein und startet mit einem neuen Ei. |
 | Medizin geben | Bei Krankheit Leben +2, ab Disziplin 8 Leben +3 (maximal 10). Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
 | Lernen | Disziplin +1, Energie −0,5, Glücklich zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glücklich, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
 | Licht an oder aus | Licht aus legt das Haustier schlafen. Mit Licht an wacht es frühestens nach zwei Stunden auf. Nach erholsamem Schlaf kann es beim Aufwachen 1 Leben zurückgewinnen. |
-| Neues Ei | Startet nach der Opa-Phase einen neuen Lebenszyklus. |
 
 ### Erholsamer Schlaf
 
@@ -87,7 +88,7 @@ Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier a
 - Ein **Fieberthermometer im Mund** zeigt Krankheit an.
 - **Geschlossene Augen und drei zum Mund ausgerichtete Z** zeigen Schlaf an. Bei automatischem Schlaf durch leere Energie erscheint daneben ein Wecker. Sein Zeiger zählt die zweistündige Erholung rückwärts herunter. Nach einer Stunde zeigt er nach unten. Die Detailkarte nennt auch die verbleibenden Minuten.
 - Das wache Tier grüßt zwischen 05:00 und 10:00 Uhr mit **„Moin“**, bis du zum ersten Mal in diesem Zeitfenster eine Pflegeaktion ausführst. Von 21:00 Uhr bis Mitternacht sagt es **„gn8“**. Es gilt die in Home Assistant eingestellte Zeitzone.
-- Ein **Buch in der Hand** bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
+- Ein **Buch in der Hand** in der Detailkarte bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
 
 ### Energie und Disziplin-Vorteile
 
