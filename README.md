@@ -13,8 +13,8 @@ Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Update
 ## Dashboard
 
 1. Aktiviere bei Bedarf den erweiterten Modus in deinem Home-Assistant-Profil. Öffne **Einstellungen → Dashboards → ⋮ → Ressourcen** und füge `/nice_tamagotchi/nice-tamagotchi-card.js` als **JavaScript-Modul** hinzu. Lade die Dashboard-Seite danach neu.
-2. Lege zum Ausprobieren ein neues Dashboard an. Öffne dort **Dashboard bearbeiten → ⋮ → Raw-Konfigurationseditor** und füge den Inhalt von [examples/dashboard.yaml](examples/dashboard.yaml) ein. Die kompakte Karte erscheint in **Übersicht**. Beim Antippen öffnet sich die Unteransicht **Tamagotchi**.
-3. Auf einem vorhandenen Sections-Dashboard kannst du aus dem Beispiel die Kompaktkarte in deine gewünschte Sektion einfügen und die Unteransicht separat hinzufügen. Die Kompaktkarte sucht standardmäßig die Ansicht mit dem Pfad `tamagotchi` im selben Dashboard. Gib bei einem anderen Ziel auf der Kompaktkarte zum Beispiel `detail_path: /lovelace/mein-tamagotchi` an.
+2. Füge eine Karte **Nice Tamagotchi** hinzu. Wähle im visuellen Editor **Kompakt**, als Klickaktion **Link oder Bubble-Popup öffnen** und als Ziel `#tamagotchi`. Auch ein Dashboard-Pfad oder **Keine Aktion** sind möglich.
+3. Füge in derselben Ansicht eine **Bubble Card** vom Typ **Pop-up** hinzu und setze ihren Hash auf `#tamagotchi`. Füge darin eine **Nice Tamagotchi**-Karte hinzu und wähle im Editor **Detail**. Das [Dashboard-Beispiel](examples/dashboard.yaml) zeigt beide Karten für Bubble Card mit integrierter Kartenliste.
 
 Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden Karten ändern. Geänderte Button-IDs setzt du in der Detailkarte unter `buttons`, zum Beispiel `buttons: {feed: button.tama_fuettern}`. Die Aktionsschlüssel lauten `feed`, `snack`, `play`, `clean`, `medicine`, `learn`, `light` und `new_egg`.
 

@@ -88,15 +88,19 @@ class NiceTamagotchiCard extends HTMLElement {
     this.busy = new Set();
   }
 
+  static getConfigElement() {
+    return document.createElement("nice-tamagotchi-editor");
+  }
+
   static getStubConfig() {
-    return { entity: "sensor.nice_tamagotchi", mode: "compact" };
+    return { entity: "sensor.nice_tamagotchi", mode: "compact", tap_action: { action: "navigate", navigation_path: "#tamagotchi" } };
   }
 
   setConfig(config) {
     if (!["compact", "detail"].includes(config.mode ?? "compact")) {
       throw new Error("mode muss compact oder detail sein.");
     }
-    this.config = { ...NiceTamagotchiCard.getStubConfig(), ...config };
+    this.config = { entity: "sensor.nice_tamagotchi", mode: "compact", ...config };
     this.detail = this.config.mode === "detail";
     this.spriteKey = null;
     this.build();
@@ -164,7 +168,7 @@ class NiceTamagotchiCard extends HTMLElement {
             <div class="habitat">${pet}</div>
             <h2 class="name"></h2>
             <p class="status secondary"></p>
-            <p class="timing secondary"></p>
+            <p class="weight secondary"></p>
             <div class="stats">
               ${STATS.map(([key, label, color]) => `
                 <div class="stat" data-stat="${key}">
@@ -185,13 +189,19 @@ class NiceTamagotchiCard extends HTMLElement {
           </button>`}
       </ha-card>`;
     this.elements = {};
-    for (const selector of ["canvas", ".compact", ".name", ".status", ".habitat", ".timing", ".error"]) {
+    for (const selector of ["canvas", ".compact", ".name", ".status", ".habitat", ".weight", ".error"]) {
       this.elements[selector] = this.shadowRoot.querySelector(selector);
     }
     this.elements[".compact"]?.addEventListener("click", () => {
       const currentDashboard = location.pathname.split("/")[1] || "lovelace";
-      const path = this.config.detail_path ?? `/${currentDashboard}/tamagotchi`;
-      if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) return;
+      if (this.config.tap_action?.action === "none") return;
+      const path = this.config.tap_action?.navigation_path ?? this.config.detail_path ?? `/${currentDashboard}/tamagotchi`;
+      if (typeof path !== "string") return;
+      if (path.startsWith("#") && path.length > 1) {
+        location.hash = path;
+        return;
+      }
+      if (!path.startsWith("/") || path.startsWith("//")) return;
       const destination = new URL(path, location.origin);
       if (destination.origin !== location.origin) return;
       history.pushState(null, "", destination.href);
@@ -212,7 +222,7 @@ class NiceTamagotchiCard extends HTMLElement {
     const stage = available ? entity.state : "egg";
     const sleep = Boolean(attributes.sleeping);
     const status = [
-      STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "AA",
+      !this.detail && STAGES[stage], sleep && "Schläft", attributes.sick && "Krank", attributes.dirty && "AA",
     ].filter(Boolean);
     this.elements[".name"].textContent = attributes.pet_name ?? "Tamagotchi";
     this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
@@ -225,13 +235,8 @@ class NiceTamagotchiCard extends HTMLElement {
     canvas.classList.toggle("awake", available && !sleep && stage !== "ended");
     if (!this.detail) return;
     this.elements[".habitat"].classList.toggle("sleeping", sleep);
-    const deadline = attributes.stage_ends_at && new Date(attributes.stage_ends_at);
-    const date = deadline && !Number.isNaN(deadline.valueOf())
-      ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(deadline) : null;
-    this.elements[".timing"].textContent = [
-      date && `Phase bis ${date}`,
-      available && `Gewicht ${Number(attributes.weight).toLocaleString("de-DE")} Pkt.`,
-    ].filter(Boolean).join(" · ");
+    this.elements[".weight"].textContent = available
+      ? `Gewicht ${Number(attributes.weight).toLocaleString("de-DE")} kg` : "";
     for (const row of this.statRows) {
       const value = Number(attributes[row.dataset.stat]);
       row.querySelector("meter").value = Number.isFinite(value) ? value : 0;
@@ -270,6 +275,55 @@ class NiceTamagotchiCard extends HTMLElement {
       this.update();
     }
   }
+}
+
+class NiceTamagotchiEditor extends HTMLElement {
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        label { display:grid; gap:5px; margin:12px 0; color:var(--primary-text-color); }
+        [hidden] { display:none; }
+        input,select { font:inherit; padding:9px; color:inherit; background:var(--card-background-color);
+          border:1px solid var(--divider-color); border-radius:6px; }
+      </style>
+      <label>Widget<select id="mode"><option value="compact">Kompakt</option><option value="detail">Detail</option></select></label>
+      <label>Klickaktion<select id="action"><option value="navigate">Link oder Bubble-Popup öffnen</option><option value="none">Keine Aktion</option></select></label>
+      <label>Ziel (Popup-Hash oder Dashboard-Pfad)<input id="path" placeholder="#tamagotchi"></label>`;
+    this.mode = root.querySelector("#mode");
+    this.action = root.querySelector("#action");
+    this.path = root.querySelector("#path");
+    this.mode.onchange = () => this.change({ mode: this.mode.value });
+    this.action.onchange = () => this.change({
+      tap_action: this.action.value === "none" ? { action: "none" }
+        : { action: "navigate", navigation_path: this.path.value || "#tamagotchi" },
+    });
+    this.path.oninput = () => this.change({
+      tap_action: { action: "navigate", navigation_path: this.path.value },
+    });
+  }
+
+  setConfig(config) {
+    this.config = config;
+    this.mode.value = config.mode ?? "compact";
+    this.action.value = config.tap_action?.action ?? "navigate";
+    const dashboard = location.pathname.split("/")[1] || "lovelace";
+    this.path.value = config.tap_action?.navigation_path ?? config.detail_path ?? `/${dashboard}/tamagotchi`;
+    this.action.parentElement.hidden = this.mode.value === "detail";
+    this.path.parentElement.hidden = this.action.parentElement.hidden || this.action.value === "none";
+  }
+
+  change(properties) {
+    this.setConfig({ ...this.config, ...properties });
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config: this.config }, bubbles: true, composed: true,
+    }));
+  }
+}
+
+if (!customElements.get("nice-tamagotchi-editor")) {
+  customElements.define("nice-tamagotchi-editor", NiceTamagotchiEditor);
 }
 
 if (!customElements.get("nice-tamagotchi-card")) {
