@@ -13,14 +13,15 @@ ICONS = {
     "clean": "mdi:broom",
     "medicine": "mdi:medical-bag",
     "learn": "mdi:book-open-page-variant",
-    "light": "mdi:lightbulb",
+    "rope": "mdi:jump-rope",
+    "jump": "mdi:run-fast",
     "new_egg": "mdi:egg-outline",
 }
 
 
 async def async_setup_entry(_hass, entry: PetConfigEntry, async_add_entities):
     """Register the care buttons."""
-    async_add_entities([CareButton(entry, action) for action in CARE_ACTIONS])
+    async_add_entities([CareButton(entry, action) for action in (*CARE_ACTIONS, "rope", "jump") if action != "light"])
 
 
 class CareButton(ButtonEntity):

@@ -12,11 +12,11 @@ Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Update
 
 ## Dashboard
 
-1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.11.0`, Typ `module`).
+1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.12.0`, Typ `module`).
 2. Füge eine Karte **Nice Tamagotchi** hinzu. Wähle im visuellen Editor **Kompakt**, als Klickaktion **Link oder Bubble-Popup öffnen** und als Ziel `#tamagotchi`. Auch ein Dashboard-Pfad oder **Keine Aktion** sind möglich.
 3. Füge in derselben Ansicht eine **Bubble Card** vom Typ **Pop-up** hinzu und setze ihren Hash auf `#tamagotchi`. Füge darin eine **Nice Tamagotchi**-Karte hinzu und wähle im Editor **Detail**. Das [Dashboard-Beispiel](examples/dashboard.yaml) zeigt beide Karten für Bubble Card mit integrierter Kartenliste.
 
-Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden Karten ändern. Geänderte Button-IDs setzt du in der Detailkarte unter `buttons`, zum Beispiel `buttons: {feed: button.tama_fuettern}`. Die Aktionsschlüssel lauten `feed`, `snack`, `play`, `clean`, `medicine`, `learn`, `light` und `new_egg`.
+Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden Karten ändern. Geänderte Button-IDs setzt du in der Detailkarte unter `buttons`, zum Beispiel `buttons: {feed: button.tama_fuettern}`. Für das Zimmerlicht gibt es ab 0.12 den Schalter `switch.nice_tamagotchi_light`. Nutze in Automationen `switch.turn_on` oder `switch.turn_off`. Eine geänderte Schalter-ID hinterlegst du in der Karte unter `light_switch`. Der bisherige Lichtbutton entfällt. Die Button-Schlüssel lauten `feed`, `snack`, `play`, `clean`, `medicine`, `learn`, `rope`, `jump` und `new_egg`.
 
 ## Umgebung der Widgets
 
@@ -58,10 +58,12 @@ Hunger, Glücklich, Leben und Energie starten bei 10, die Disziplin bei 0 und da
 | Phase oder Vorgang | Hunger pro Wachstunde | Glücklich pro Wachstunde | Leben pro Wachstunde bei leerem Hunger | Disziplin |
 | --- | ---: | ---: | ---: | --- |
 | Ei | 0 | 0 | 0 | 0 |
-| Baby | −2 | −0,5 | −0,5 | −1 je 10 Wachstunden bei vorhandener Disziplin |
-| Kind und Teenager | −1,5 | −0,5 | −0,5 | wie beim Baby |
-| Erwachsen und Opa | −1 | −0,5 | −0,5 | wie beim Baby |
+| Baby | −2 | −0,3 | −0,5 | gestaffelt nach aktuellem Wert |
+| Kind und Teenager | −1,5 | −0,3 | −0,5 | wie beim Baby |
+| Erwachsen und Opa | −1 | −0,3 | −0,5 | wie beim Baby |
 | Schlaf | 0 | 0 | 0 | kein Verlust |
+
+Pro Wachstunde sinkt Disziplin unter 3 um 0,025, ab 3 um 0,05, ab 6 um 0,1 und ab 8 um 0,15 Punkte. Herumliegender Kot kostet zusätzlich 0,2 Glücklich pro Wachstunde.
 
 | Vorgang | Zeitpunkt |
 | --- | --- |
@@ -75,9 +77,9 @@ Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verst
 
 | Aktion | Wirkung |
 | --- | --- |
-| Füttern | Hunger +2, Gewicht +0,1 kg |
+| Füttern | Hunger +2, Gewicht +0,1 kg. Nur bei Hunger unter 8,0. |
 | Snack geben | Hunger +1, Glücklich +2, Gewicht +0,3 kg. Leben bleibt gleich. Nur bei Hunger unter 9. |
-| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie, Glücklich unter 9 und ein gesundes, waches Tier. |
+| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Alle drei Änderungen verteilen sich auf 30 Minuten. Erfordert positive Energie, Glücklich unter 9 und ein gesundes, waches Tier. |
 | Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. Nach der Opa-Phase entfernt ein Klick den Grabstein und startet mit einem neuen Ei. |
 | Medizin geben | Bei Krankheit Leben +2, ab Disziplin 8 Leben +3 (maximal 10). Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
 | Lernen | Disziplin +1, Energie −0,5, Glücklich zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glücklich, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
@@ -89,7 +91,7 @@ Geht das Tier mit mindestens **5 von 10 Hungerpunkten** schlafen und schläft **
 
 ### Gewicht
 
-Das Tier schlüpft mit **1 kg**. Jede Mahlzeit erhöht sein Gewicht um **0,1 kg**, jeder Snack um **0,3 kg**. Beim Spielen verliert es **5 % seines aktuellen Gewichts**. Ab **10 kg** ist Lernen gesperrt. Sobald das Gewicht wieder unter 10 kg liegt, kann es bei ausreichend Energie und Glücklich sowie Disziplin unter 10 wieder lernen.
+Das Tier schlüpft mit **1 kg**. Jede Mahlzeit erhöht sein Gewicht um **0,1 kg**, jeder Snack um **0,3 kg**. In einer vollen Computerrunde verliert es **5 % seines Gewichts bei Spielbeginn**. Ab **10 kg** ist Lernen gesperrt. Sobald das Gewicht wieder unter 10 kg liegt, kann es bei ausreichend Energie und Glücklich sowie Disziplin unter 10 wieder lernen.
 
 Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier am dünnsten, bei **10 kg** am dicksten. Außerhalb dieses Bereichs bleibt die Figur an der jeweiligen Darstellungsgrenze. Das tatsächliche Gewicht siehst du in der Detailkarte.
 
@@ -102,7 +104,7 @@ Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier a
 
 ### Energie und Disziplin-Vorteile
 
-Energie startet bei 10. Das wache Tier verbraucht 0,5 Energie pro Stunde sowie je 0,5 beim Spielen oder Lernen. Bei 0 schläft es automatisch. Nach zwei Stunden ist es wieder vollständig erholt. Bei eingeschaltetem Licht wacht es dann selbst auf, bei ausgeschaltetem Licht schläft es bis zum Einschalten weiter.
+Energie startet bei 10. Das wache Tier verbraucht 0,5 Energie pro Stunde sowie zusätzlich 0,5 pro voller Computerrunde oder Lernaktion. Bei 0 schläft es automatisch. Nach zwei Stunden ist es wieder vollständig erholt. Bei eingeschaltetem Licht wacht es dann selbst auf, bei ausgeschaltetem Licht schläft es bis zum Einschalten weiter.
 
 Bei gefülltem Hunger bleibt das Leben im Alltag stabil. Bei leerem Hunger verliert das wache Tier 0,5 Leben pro Stunde. Beim Ausbruch einer Krankheit durch Kot oder Überlernen verliert es einmalig 3 Leben. Krankwerden senkt die Energie auf höchstens 2.
 
@@ -131,3 +133,12 @@ Rechts im Zimmer steht ein Computer. Im Regal darüber zeigt jedes Buch einen Di
 Bei der Einrichtung und danach alle sieben Tage lädt Home Assistant die Gold-Auswahl des neuesten veröffentlichten Monats der Steam Top Monthly Releases samt offiziellen Spielgrafiken. Jede Runde zeigt einen zufälligen Titel auf dem Monitor. Bei einem Steam-Ausfall bleibt die letzte gespeicherte Auswahl verfügbar. Vor dem ersten erfolgreichen Abruf kann das Tier bereits ohne Spielgrafik spielen. Zwischen den Runden ist der Monitor aus.
 
 Unter **Letzte Ereignisse** steht bei neuen Einträgen hinter jeder Änderung der damalige Gesamtwert, etwa **Hunger −0,03 (8,47)**.
+
+
+### Direkt im Zimmer spielen und pflegen
+
+Tippe auf Paul, wenn er Medizin braucht, auf den Napf zum Füttern oder auf ein Häufchen zum Aufräumen. Der Monitor startet dieselbe Computerrunde wie **Spielen**. Bei Erschöpfung endet die Runde sofort und Paul schläft. Bei halber Spielzeit erhält er den halben Glücksgewinn und verliert 2,5 % seines Startgewichts.
+
+Das aufgerollte Seil rechts vom Fenster startet das Seilspringen. Tippe auf den Sprungbereich, wenn das Seil vollständig geöffnet und grün ist. Jeder Treffer zählt einen Punkt und beschleunigt das Seil. Ein zu früher oder verpasster Sprung beendet die Runde. Zehn Treffer bringen zusammen +0,2 Glücklich (höchstens +1 pro Runde), −0,2 Energie und −0,05 kg. Der normale Hunger läuft weiter. Der Rekord bleibt über neue Eier hinweg erhalten und steht im Bilderrahmen sowie als Sensor **Seilsprungrekord** zur Verfügung.
+
+Beim Lernen liest Paul fünf Sekunden lang. In ruhigen Wachphasen läuft er gelegentlich durch das Zimmer, schaut zum Regal oder Computer, gießt die Pflanze oder saugt etwa 20–30 Sekunden lang. Diese Bewegungen verändern keine Spielwerte. Beginn und Ende erscheinen im Debug-Protokoll.

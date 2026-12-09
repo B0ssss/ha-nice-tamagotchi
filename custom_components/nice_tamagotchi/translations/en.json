@@ -29,6 +29,9 @@
           "senior": "Senior",
           "ended": "Life cycle ended"
         }
+      },
+      "rope_record": {
+        "name": "Skipping record"
       }
     },
     "button": {
@@ -50,11 +53,19 @@
       "learn": {
         "name": "Learn"
       },
-      "light": {
-        "name": "Toggle light"
-      },
       "new_egg": {
         "name": "New egg"
+      },
+      "rope": {
+        "name": "Start skipping"
+      },
+      "jump": {
+        "name": "Jump"
+      }
+    },
+    "switch": {
+      "light": {
+        "name": "Room light"
       }
     }
   },

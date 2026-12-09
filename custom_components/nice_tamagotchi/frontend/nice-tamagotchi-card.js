@@ -143,7 +143,7 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   rect(192, 10, 43, 15, "#423044");
   rect(188, 25, 50, 3, trim);
   const books = ["#718c88","#b39373","#b55767","#7973ab","#af795b"];
-  for (let i=0; i<values.discipline; i++) {
+  for (let i=0; i<Math.floor(values.discipline); i++) {
     const h=10+i*3%5, x=193+i*4;
     rect(x,25-h,3,h,books[i%5]);
     rect(x,26-h,3,1,"#e4c7a6");
@@ -158,6 +158,7 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   rect(165,88,3,8,wood); rect(175,88,3,8,wood);
 
   // Ten slices of one four-leaf silhouette, with a visible empty outline.
+  c.save(); c.translate(-5, 0);
   rect(161,5,28,30,wood); rect(163,7,24,26,"#bca98f");
   rect(174,22,1,7,"#655c48"); rect(175,28,3,1,"#655c48");
   const clover = new Path2D();
@@ -173,6 +174,7 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   }
   c.restore();
 
+  c.restore();
   function vine(x, y, length) {
     for(let i=0; i<length; i++) {
       const a=x+(i%2 ? 2 : -1);
@@ -182,12 +184,8 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
     }
   }
   for(const [x,n] of [[5,10],[13,5],[21,2],[70,6],[75,3],[212,1],[222,2],[232,1]]) vine(x,0,n);
-  rect(8,80,40,4,edge); rect(9,80,38,2,trim);
-  rect(11,84,3,13,wood); rect(42,84,3,13,wood);
-  rect(19,72,10,8,"#a58cac"); rect(17,70,14,3,"#c6aec4");
-  for(const [x,y] of [[14,64],[18,60],[22,62],[26,61],[30,65]]) {
-    oval(x,y,4,3,"#73934c"); rect(x,y+1,2,6,"#527249");
-  }
+  rect(6,80,33,4,edge); rect(7,80,31,2,trim);
+  rect(11,84,3,13,wood); rect(34,84,3,13,wood);
   oval(117,96,59,9,"#49314e"); oval(117,95,57,8,"#c67b8b");
   oval(117,95,49,6,"#efab87"); oval(117,94,41,4,"#bf7889");
   if (values.dirty || values.bag) {
@@ -218,11 +216,11 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   c.restore();
   c.strokeStyle="#ffb6bf"; c.lineWidth=1; c.stroke(heart);
   if (christmas) {
-    rect(61,77,6,16,"#885d48");
+    rect(55,77,6,16,"#885d48");
     for (const [top,width,height] of [[24,18,26],[37,25,30],[52,34,32]]) {
       for (let y=0; y<height; y+=2) {
         const half=1+Math.floor(y*width/(2*height));
-        rect(64-half,top+y,half*2,2, y%6 ? "#317354" : "#39825b");
+        rect(58-half,top+y,half*2,2, y%6 ? "#317354" : "#39825b");
       }
     }
   }
@@ -233,6 +231,21 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   rect(208,40,12,9,shell); rect(208,38,3,4,shell); rect(217,38,3,4,shell);
   rect(210,44,2,1,wood); rect(216,44,2,1,wood); rect(213,46,2,1,wood);
   rect(207,49,14,2,trim);
+  c.restore();
+}
+
+function paintPlant(canvas) {
+  const c = canvas.getContext("2d");
+  c.clearRect(0,0,24,24);
+  c.save(); c.translate(-10,-57);
+  const rect = (x,y,w,h,color) => { c.fillStyle=color; c.fillRect(x,y,w,h); };
+  const oval = (x,y,rx,ry,color) => {
+    c.fillStyle=color; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,2*Math.PI); c.fill();
+  };
+  for(const [x,y] of [[14,64],[18,60],[22,62],[26,61],[30,65]]) {
+    oval(x,y,4,3,"#73934c"); c.beginPath(); c.moveTo(x,y+1); c.lineTo(24,73); c.strokeStyle="#527249"; c.lineWidth=1.5; c.stroke();
+  }
+  rect(19,72,10,8,"#a58cac"); rect(17,70,14,3,"#c6aec4");
   c.restore();
 }
 
@@ -473,14 +486,44 @@ class NiceTamagotchiCard extends HTMLElement {
         .bubble { position:absolute; bottom:78%; left:6%; font:bold 9px/1.2 system-ui; color:#352639;
           background:#fff4df; border:1px solid #382c42; border-radius:6px 6px 1px 6px; padding:1px 3px; }
         .detail .bubble { font-size:clamp(12px,3vw,20px); padding:3px 8px; }
-        .alarm { position:absolute; right:0; bottom:19%; width:24%; aspect-ratio:1;
-          border-radius:50%; background:conic-gradient(#4c344c 2deg,#ffdfa4 3deg 87deg,#4c344c 90deg,#ffdfa4 93deg 177deg,#4c344c 180deg,#ffdfa4 183deg 267deg,#4c344c 270deg,#ffdfa4 273deg);
-          border:2px solid #a5687b; box-sizing:border-box; box-shadow:-2px -2px #dc8798,2px -2px #dc8798; }
+        .alarm { position:absolute; left:0; bottom:19%; width:24%; aspect-ratio:1;
+          border-radius:50%; border:2px solid #975970; box-sizing:border-box;
+          background:linear-gradient(#624352 0 0) center top/8% 18%,linear-gradient(#624352 0 0) right center/18% 8%,
+            linear-gradient(#624352 0 0) center bottom/8% 18%,linear-gradient(#624352 0 0) left center/18% 8%,#ffe4b2;
+          background-repeat:no-repeat; box-shadow:-.15em .22em 0 -.12em #975970,.15em .22em 0 -.12em #975970; }
+        .alarm::before,.alarm::after { content:""; position:absolute; top:-22%; width:43%; height:24%;
+          background:#d68993; border-radius:80% 80% 20% 20%; }
+        .alarm::before {left:-9%;transform:rotate(-35deg)} .alarm::after {right:-9%;transform:rotate(35deg)}
+        .plant {position:absolute;left:4.167%;top:51.82%;width:10%;height:21.82%;transform-origin:50% 92%}
+        [data-idle="Blumengießen"] .plant {animation:sway .65s alternate infinite}
+        @keyframes sway {to {transform:rotate(5deg)}}
+        .habitat[data-idle="Blumengießen"] .sprite {translate:-65% 0}
+        .habitat[data-idle="Blumengießen"] .sprite::after {content:"";position:absolute;left:8%;bottom:32%;width:17%;height:13%;background:#78a397;border-radius:20% 20% 35% 35%;box-shadow:-.22em -.12em 0 -.03em #78a397,.22em -.08em 0 -.04em #456d67;rotate:-18deg}
+        .habitat[data-idle="Staubsaugen"] .sprite::after {content:"";position:absolute;left:14%;bottom:18%;width:18%;height:5%;background:#726c93;box-shadow:4px -3px #8f899a;transform:rotate(-12deg)}
+        .habitat[data-idle="Spaziergang"] .sprite,.habitat[data-idle="Staubsaugen"] .sprite {animation:walk 3s alternate infinite}
+        @keyframes walk {from {translate:-35% 0} to {translate:40% 0}}
+        .habitat[data-idle$="ansehen"] .sprite {translate:25% 0;rotate:4deg}
+        .habitat.learning .sprite::after {content:"📖";position:absolute;left:40%;bottom:18%;animation:sway .55s infinite alternate}
+        .target {position:absolute;z-index:2;background:transparent;border:0;padding:0;cursor:pointer}
+        .target:disabled {pointer-events:none}
+        .target:focus-visible {outline:2px solid #ffe4a8}
+        .target[data-action=play] {left:76%;top:35%;width:22%;height:36%}
+        .target[data-action=feed] {left:63%;top:78%;width:13%;height:17%}
+        .target[data-action=clean] {left:35%;top:80%;width:8%;height:15%}
+        .target[data-action=medicine] {inset:17% 18% 13%}
+        .target[data-action=rope] {left:32%;top:26%;width:10%;height:22%;color:#e1ad72}
+        .coil {display:block;width:48%;height:60%;margin:auto;border:2px solid currentColor;border-radius:48%;box-shadow:2px 0 #997453,-2px 0 #997453}
+        .coil::after {content:"";position:absolute;bottom:5%;left:58%;height:30%;border-left:3px solid #bd7054;rotate:-18deg}
+        .record {position:absolute;left:45%;top:6%;color:#ffdc91;background:#3c3246;border:2px solid #906850;padding:0 3px;font:bold .7rem monospace}
+        .target[data-action=jump] {left:32%;top:28%;width:37%;height:64%;border-radius:50%;border:3px solid #e8ba81;color:#fff4da;font-weight:bold;text-shadow:0 1px 3px #211}
+        .target[data-action=jump] span {position:absolute;top:-1.6em;left:0;width:100%;background:#372d46;border-radius:6px}
+        @media(prefers-reduced-motion:reduce){.habitat[data-idle] .sprite,.habitat .plant {animation:none}}
         .alarm i { position:absolute; left:45%; bottom:50%; width:10%; height:43%; background:#4d3345;
           transform-origin:50% 100%; transform:rotate(var(--hand)); }
         .effects { position:absolute; inset:0; pointer-events:none; }
         .effects i { position:absolute; width:.8%; aspect-ratio:1; background:#fff3ce;
           box-shadow:0 0 3px #ffe4ae; animation:shimmer 3.1s ease-in-out infinite alternate; }
+        .lights { transform:translateX(-2.5%); }
         .lights i { border-radius:50%; background:#fff2ca; box-shadow:0 0 4px 1px #ffdb8d; }
         .drops { clip-path:inset(3.7% 72.1% 48.1% 4.2%); }
         .drops i { width:.52%; height:3%; background:#c5e0f9; border-radius:80%;
@@ -502,7 +545,13 @@ class NiceTamagotchiCard extends HTMLElement {
               <canvas class="foreground" width="240" height="110" aria-hidden="true"></canvas>
               <img class="monitor" hidden alt="Steam-Spiel auf Pauls Monitor">
               ${scenePoints("lights", [[64,30],[61,40],[67,46],[58,55],[69,60],[62,67],[54,76],[73,79]])}
-              ${pet}</div>
+              <canvas class="plant" width="24" height="24" aria-hidden="true"></canvas>
+              <span class="record" title="Seilsprungrekord"></span>
+              ${pet}
+              ${["play","clean","feed","rope","jump"].map(key => {
+                const name = ACTIONS[key]?.[1] ?? (key === "rope" ? "Seilspringen" : "Springen");
+                return `<button class="target" data-action="${key}" aria-label="${name}" title="${name}">${key === "rope" ? '<i class="coil"></i>' : key === "jump" ? '<span></span>' : ''}</button>`;
+              }).join("")}</div>
             <div class="actions ${iconsOnly(this.config) ? "icons" : ""}">
               ${Object.entries(ACTIONS).map(([key, [icon, label]]) => `
                 <button type="button" data-action="${key}" style="--accent:${ART[key][1]}"><i class="art" aria-hidden="true">${ART[key][0]}</i><span>${label}</span></button>
@@ -553,6 +602,12 @@ class NiceTamagotchiCard extends HTMLElement {
       history.pushState(null, "", destination.href);
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
+    if (this.detail) {
+      paintPlant(this.shadowRoot.querySelector(".plant"));
+      const sprite = this.shadowRoot.querySelector(".sprite");
+      sprite.removeAttribute("aria-hidden");
+      sprite.insertAdjacentHTML("beforeend", '<button class="target" data-action="medicine" aria-label="Medizin geben" title="Medizin geben"></button>');
+    }
     this.buttons = [...this.shadowRoot.querySelectorAll("[data-action]")];
     for (const button of this.buttons) {
       button.addEventListener("click", () => this.press(button.dataset.action));
@@ -573,7 +628,7 @@ class NiceTamagotchiCard extends HTMLElement {
       this.detail && available && STAGES[stage]].filter(Boolean).join(" · ");
     const description = available ? status.join(" · ") : "Haustier nicht verfügbar";
     if (this.detail) {
-      this.elements[".habitat"].setAttribute("role","img");
+      this.elements[".habitat"].setAttribute("role","group");
       this.elements[".habitat"].setAttribute("aria-label", [
         this.elements[".name"].textContent, description,
         ...[["energy","Energie"],["hunger","Hunger"],["happiness","Glücklich"],
@@ -612,6 +667,25 @@ class NiceTamagotchiCard extends HTMLElement {
       const values = {};
       for (const key of ["discipline","happiness","life","hunger"]) {
         values[key] = Math.max(0, Math.min(10, Number(attributes[key]) || 0));
+      }
+      const habitat = this.elements[".habitat"];
+      habitat.dataset.idle = attributes.idle || "";
+      const learnLeft = (attributes.learned_at || 0) * 1000 + 5000 - Date.now();
+      habitat.classList.toggle("learning", learnLeft > 0);
+      clearTimeout(this.learnTimer);
+      if (learnLeft > 0) this.learnTimer = setTimeout(() => habitat.classList.remove("learning"), learnLeft);
+      this.shadowRoot.querySelector(".record").textContent = "🏆 " + (attributes.rope_best || 0);
+      const jump = this.shadowRoot.querySelector(".target[data-action=jump]");
+      if (attributes.rope_target && jump.dataset.target !== String(attributes.rope_target)) {
+        const left = Math.max(0, attributes.rope_target * 1000 - Date.now());
+        jump.dataset.target = attributes.rope_target;
+        if (attributes.rope_score && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          this.elements[".sprite canvas"].animate([{translate:"0 0"},{translate:"0 -15%"},{translate:"0 0"}],350);
+        }
+        jump.getAnimations().forEach(animation => animation.cancel());
+        jump.animate([{transform:"scaleY(.4)",borderColor:"#dda975"},{transform:"scaleY(1)",borderColor:"#7cff93"}],
+          {duration:left,fill:"forwards"});
+        jump.querySelector("span").textContent = "Springen · " + (attributes.rope_score || 0);
       }
       const playing = Boolean(attributes.playing_until);
       this.elements[".habitat"].classList.toggle("playing", playing);
@@ -683,6 +757,11 @@ class NiceTamagotchiCard extends HTMLElement {
       button.disabled = !available || this.busy.size > 0
         || !attributes.available_actions?.includes(action)
         || !this.homeAssistant.states[this.buttonEntity(action)];
+      if (button.classList.contains("target")) {
+        button.hidden = action === "jump" ? !attributes.rope_target :
+          action === "rope" ? Boolean(attributes.rope_target) : button.disabled;
+        continue;
+      }
       if (action === "light") {
         button.querySelector(".art").textContent = (attributes.light_on ?? !sleep) ? "🌙" : "☀️";
         button.querySelector("span").textContent = (attributes.light_on ?? !sleep) ? "Licht aus" : "Licht an";
@@ -695,6 +774,7 @@ class NiceTamagotchiCard extends HTMLElement {
   }
 
   buttonEntity(action) {
+    if (action === "light") return this.config.light_switch ?? "switch.nice_tamagotchi_light";
     return this.config.buttons?.[action] ?? `button.nice_tamagotchi_${action}`;
   }
 
@@ -705,7 +785,13 @@ class NiceTamagotchiCard extends HTMLElement {
     feedback.hidden = true;
     this.update();
     try {
-      await this.homeAssistant.callService("button", "press", { entity_id: this.buttonEntity(action) });
+      const entity_id = this.buttonEntity(action);
+      if (action === "light") {
+        const service = this.homeAssistant.states[entity_id]?.state === "on" ? "turn_off" : "turn_on";
+        await this.homeAssistant.callService("switch", service, {entity_id});
+      } else {
+        await this.homeAssistant.callService("button", "press", {entity_id});
+      }
     } catch (error) {
       feedback.textContent = error.message || "Die Aktion konnte nicht ausgeführt werden.";
       feedback.hidden = false;

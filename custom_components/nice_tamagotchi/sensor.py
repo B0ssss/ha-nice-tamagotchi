@@ -14,7 +14,7 @@ from .game import STAGES
 
 async def async_setup_entry(_hass, entry: PetConfigEntry, async_add_entities):
     """Register the pet's status sensor."""
-    async_add_entities([PetSensor(entry)])
+    async_add_entities([PetSensor(entry), RopeRecord(entry)])
 
 
 class PetSensor(SensorEntity):
@@ -69,6 +69,11 @@ class PetSensor(SensorEntity):
             ),
             "exhaustion_minutes": pet.exhaustion_minutes,
             "environment_entities": dict(self.entry.options),
+            "rope_target": pet.rope_target,
+            "rope_score": pet.rope_score,
+            "rope_best": pet.rope_best,
+            "idle": pet.idle,
+            "learned_at": pet.learned_at,
             "playing_until": pet.playing_until,
             "game_id": pet.game_id,
             "history": pet.history,
@@ -94,3 +99,24 @@ class PetSensor(SensorEntity):
             ),
             "available_actions": pet.available_actions,
         }
+
+class RopeRecord(SensorEntity):
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "rope_record"
+    _attr_icon = "mdi:trophy"
+
+    def __init__(self, entry):
+        self.runtime = entry.runtime_data
+        self._attr_unique_id = f"{entry.entry_id}_rope_record"
+        self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}}
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, self.runtime.signal, self.async_write_ha_state
+        ))
+
+    @property
+    def native_value(self):
+        return self.runtime.pet.rope_best

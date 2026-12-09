@@ -29,6 +29,9 @@
           "senior": "Opa",
           "ended": "Lebenszyklus beendet"
         }
+      },
+      "rope_record": {
+        "name": "Seilsprungrekord"
       }
     },
     "button": {
@@ -50,11 +53,19 @@
       "learn": {
         "name": "Lernen"
       },
-      "light": {
-        "name": "Licht an oder aus"
-      },
       "new_egg": {
         "name": "Neues Ei"
+      },
+      "rope": {
+        "name": "Seilspringen"
+      },
+      "jump": {
+        "name": "Springen"
+      }
+    },
+    "switch": {
+      "light": {
+        "name": "Zimmerlicht"
       }
     }
   },
