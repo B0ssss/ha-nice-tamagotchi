@@ -79,6 +79,7 @@ class PetSensor(SensorEntity):
             "sleeping": pet.sleeping,
             "sick": pet.sick,
             "lesson_warning": pet.lesson_warning,
+            "tired": pet.energy < 3,
             "energy": round(pet.energy, 1),
             "light_on": pet.light_on,
             "bag": pet.bag,

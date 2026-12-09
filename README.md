@@ -22,9 +22,19 @@ Wenn du Entitäten umbenennst, kannst du die Sensor-ID über `entity` in beiden 
 
 Unter **Einstellungen → Geräte & Dienste → Nice Tamagotchi → Konfigurieren** kannst du einen Temperaturfühler, einen Helligkeitssensor in Lux und eine Ein/Aus-Entität für Regen auswählen. Alle drei Felder sind optional und gelten für Kompakt, Minimal und Detail.
 
-Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang. In der Kompaktansicht trägt das Tier einen blauen Regenschirm. Im Zimmer laufen stattdessen Tropfen an der Scheibe herunter, und Wolken verdecken Sonne oder Mond. In klaren Nächten funkeln Sterne im Fenster. In der Kompaktansicht trägt das Tier nachts eine Laterne. In der Detailkarte scheint das Licht durch das Fenster des Pixelzimmers. Mit steigenden Luxwerten wird der Himmel heller (bis 2.000 Lux). Die Katzenlampe auf dem Regal leuchtet bei weniger als 50 Lux, sofern das Spiellicht eingeschaltet ist. Ab 50 Lux oder bei ausgeschaltetem Spiellicht erlischt sie. Tag und Nacht richten sich nach `sun.sun`. Ist diese Entität nicht verfügbar, gilt von 07:00 bis vor 20:00 Uhr Ortszeit als Tag. Ohne gültigen Luxwert richtet sich auch die Fensterhelligkeit danach. Die Regel schaltet ausschließlich die Lampe im Widget. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
+Unter 12 °C bekommt das Tier einen Schal. Ab 26 °C oder 20.000 Lux öffnet es einen Sonnenschirm. Regen hat Vorrang. In der Kompaktansicht trägt das Tier einen blauen Regenschirm. Im Zimmer laufen stattdessen Tropfen an der Scheibe herunter, und Wolken verdecken Sonne oder Mond. In klaren Nächten funkeln Sterne im Fenster. In der Kompakt- und Minimalansicht trägt das wache Tier nachts eine Laterne. Beim Einschlafen legt es sie ab. In der Detailkarte scheint das Licht durch das Fenster des Pixelzimmers. Mit steigenden Luxwerten wird der Himmel heller (bis 2.000 Lux). Die Katzenlampe auf dem Regal leuchtet bei weniger als 50 Lux, sofern das Spiellicht eingeschaltet ist. Ab 50 Lux oder bei ausgeschaltetem Spiellicht erlischt sie. Tag und Nacht richten sich nach `sun.sun`. Ist diese Entität nicht verfügbar, gilt von 07:00 bis vor 20:00 Uhr Ortszeit als Tag. Ohne gültigen Luxwert richtet sich auch die Fensterhelligkeit danach. Die Regel schaltet ausschließlich die Lampe im Widget. Die Temperatur kann in °C, °F oder Kelvin gemeldet werden.
 
-Mit dem Schalter **Feste feiern** im Editor der Detailkarte erscheint vom **1. bis einschließlich 26. Dezember** ein Tannenbaum mit warmweiß funkelnden Lichtern. Die Option ist anfangs ausgeschaltet. Neben dem Namen steht die Lebensphase. Ein Gewichtssymbol kennzeichnet die Kilogrammangabe, ein Würfel den Wert **Glücklich**.
+Mit dem Schalter **Feste feiern** im Editor der Detailkarte erscheint vom **1. bis einschließlich 26. Dezember** ein Tannenbaum mit warmweiß funkelnden Lichtern. Die Option ist anfangs ausgeschaltet. Neben dem Namen steht die Lebensphase. Ein Gewichtssymbol kennzeichnet die Kilogrammangabe. Bei Dunkelheit und ausgeschaltetem Spiellicht liegt das Zimmer im Halbdunkel.
+
+### Spielwerte im Zimmer
+
+| Spielwert | Woran du ihn erkennst |
+| --- | --- |
+| Energie | Unter 3 Energie werden die Augen beim wachen Tier kleiner. Im Schlaf bleiben sie geschlossen. |
+| Disziplin | Jeder Punkt stellt ein Buch ins Regal. Bei 10 stehen alle zehn Bücher darin. |
+| Glücklich | Das gerahmte Kleeblatt an der Wand füllt sich über zehn grüne Abschnitte. |
+| Leben | Das Herz unten links füllt sich von unten nach oben. Bei 0 bleibt der Umriss stehen. |
+| Hunger | Mit jedem Punkt steigt der Futterhaufen im Napf rechts vor dem Teppich. Bei 0 ist der Napf leer. |
 
 Im visuellen Editor jeder Karte kannst du den Rahmen ausblenden und für den Hintergrund Theme-Farbe, Transparenz oder eine eigene Farbe wählen.
 
@@ -86,7 +96,7 @@ Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier a
 ### Signale im Widget
 
 - Ein **Fieberthermometer im Mund** zeigt Krankheit an.
-- **Geschlossene Augen und drei zum Mund ausgerichtete Z** zeigen Schlaf an. Bei automatischem Schlaf durch leere Energie erscheint daneben ein Wecker. Sein Zeiger zählt die zweistündige Erholung rückwärts herunter. Nach einer Stunde zeigt er nach unten. Die Detailkarte nennt auch die verbleibenden Minuten.
+- **Geschlossene Augen und drei zum Mund ausgerichtete Z** zeigen Schlaf an. Bei automatischem Schlaf durch leere Energie erscheint daneben ein Wecker. Sein Zeiger zählt die zweistündige Erholung rückwärts herunter. Nach einer Stunde zeigt er nach unten.
 - Das wache Tier grüßt zwischen 05:00 und 10:00 Uhr mit **„Moin“**, bis du zum ersten Mal in diesem Zeitfenster eine Pflegeaktion ausführst. Von 21:00 Uhr bis Mitternacht sagt es **„gn8“**. Es gilt die in Home Assistant eingestellte Zeitzone.
 - Ein **Buch in der Hand** in der Detailkarte bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
 
@@ -103,7 +113,7 @@ Bei gefülltem Hunger bleibt das Leben im Alltag stabil. Bei leerem Hunger verli
 | Ab 6 | Beim ersten Spiel des Tages (Home-Assistant-Zeitzone) zeigt das Tier einen Hüpfer und bekommt +3 Glücklich. |
 | Ab 8 | Medizin gibt +3 Leben bis maximal 10. |
 
-Im Editor der Detailkarte blendet **Namen neben den Pflege-Symbolen anzeigen** die Beschriftung ein oder aus. Ohne Namen rücken die Pflegebuttons als kompakte Symbolreihe zusammen. Ihre Tooltips zeigen die Aktionsnamen. Der Fußball steht für Spielen.
+Im Editor der Detailkarte blendet **Nur Symbole** die Aktionsnamen aus. Die Pflegebuttons verteilen sich über die volle Kartenbreite. Ihre Tooltips zeigen die Aktionsnamen. Der Fußball steht für Spielen.
 
 ## Entwicklung
 

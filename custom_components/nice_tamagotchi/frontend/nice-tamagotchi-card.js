@@ -12,11 +12,6 @@ const ACTIONS = {
   light: ["mdi:lightbulb", "Licht aus"],
   new_egg: ["mdi:egg-outline", "Neues Ei"],
 };
-const STATS = [
-  ["energy", "Energie", "#e7a12d"],
-  ["hunger", "Hunger", "#cf751c"], ["happiness", "Glücklich", "#b74782"],
-  ["life", "Leben", "#2f9171"], ["discipline", "Disziplin", "#547bd1"],
-];
 const PALETTES = {
   baby: ["#f3bf80", "#ffe4ab"],
   child: ["#a9d795", "#d0efa8"],
@@ -84,7 +79,7 @@ function scenePoints(kind, points) {
   ).join("")}</div>`;
 }
 
-function paintRoom(canvas, daylight, lamp, night, rain, christmas) {
+function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
   const c = canvas.getContext("2d");
   const rect = (x, y, w, h, color) => {
     c.fillStyle = color;
@@ -141,21 +136,34 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas) {
   rect(37, 3, 3, 56, wood); rect(10, 32, 57, 2, wood);
   rect(6, 58, 65, 3, trim); rect(7, 61, 63, 2, wood);
   glow(40, 45, 80, `rgba(255,225,164,${daylight*.32})`);
-  // Books, framed paw print, hanging plants and a cushioned bed.
-  rect(181, 50, 55, 42, edge); rect(183, 51, 51, 39, wood);
+  // The ten book slots all sit above the bed, where each spine is visible.
+  rect(181,50,55,42,edge); rect(183,51,51,39,wood);
   const books = ["#718c88","#b39373","#b55767","#7973ab","#af795b"];
-  for (let row=0; row<2; row++) {
-    const y = 53+row*18;
+  for (const y of [53,71]) {
     rect(185,y,47,15,"#35283f");
-    for (let i=0; i<8; i++) {
-      const h=7+(i*7+row)%8, x=187+i*5;
-      rect(x,y+15-h,4,h,books[(i+row)%5]); rect(x,y+16-h,3,1,"#d1ad92");
-    }
     rect(183,y+15,51,2,trim);
   }
-  rect(172, 8, 14, 17, wood); rect(174, 10, 10, 13, "#8d647d");
-  oval(179,18,3,2,"#5a3d60");
-  for (const x of [176,179,182]) rect(x,14,1,2,"#5a3d60");
+  for (let i=0; i<values.discipline; i++) {
+    const h=10+i*3%5, x=186+i*4.5;
+    rect(Math.floor(x),68-h,3,h,books[i%5]);
+    rect(Math.floor(x),69-h,3,1,"#e4c7a6");
+  }
+
+  // Ten slices of one four-leaf silhouette, with a visible empty outline.
+  rect(161,5,28,30,wood); rect(163,7,24,26,"#bca98f");
+  rect(174,22,1,7,"#655c48"); rect(175,28,3,1,"#655c48");
+  const clover = new Path2D();
+  for (const [x,y,angle] of [[171,16,-.7],[179,16,.7],[171,23,.7],[179,23,-.7]]) {
+    clover.moveTo(x+5*Math.cos(angle),y+5*Math.sin(angle));
+    clover.ellipse(x,y,5,4,angle,0,Math.PI*2);
+  }
+  c.fillStyle="#8d826c"; c.fill(clover);
+  c.save(); c.clip(clover);
+  for (let i=0; i<10; i++) {
+    const fraction=Math.min(1,Math.max(0,values.happiness-i));
+    if (fraction) rect(165+i*2,10,1.85*fraction,20,i%2 ? "#469456" : "#35824c");
+  }
+  c.restore();
   rect(196,22,44,2,trim); rect(198,24,40,2,wood);
   function vine(x, y, length) {
     for(let i=0; i<length; i++) {
@@ -176,9 +184,31 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas) {
   oval(117,95,49,6,"#efab87"); oval(117,94,41,4,"#bf7889");
   oval(207,89,22,10,"#544364"); oval(207,87,22,9,"#ad8abe");
   oval(207,85,16,5,"#5c526e"); oval(208,86,12,3,"#76678a");
+  // A low bowl in the foreground. Each point adds one piece to the pile.
+  oval(166,99,13,3,"#473345");
+  rect(155,93,22,5,"#af5b47"); rect(157,98,18,2,"#824840");
+  oval(166,93,12,4,"#e9ac79"); oval(166,93,10,2.7,"#5b3735");
+  const kibble=[[159,93],[163,94],[168,94],[173,93],[161,91],
+    [166,91],[171,91],[164,89],[169,89],[167,87]];
+  kibble.forEach(([x,y],i) => {
+    const portion=Math.min(1,Math.max(0,values.hunger-i));
+    if (portion) {
+      oval(x,y,2.4*portion,1.8*portion,"#b9824b");
+      rect(x-portion,y-portion,portion,portion,"#f3c383");
+    }
+  });
+
+  // Clip the fill to the heart, so fractional life also shows accurately.
+  const heart = new Path2D("M 6 94 L 8 92 L 11 92 L 14 95 L 17 92 L 20 92 L 22 94 L 22 98 L 14 106 L 6 98 Z");
+  c.fillStyle="#492c47"; c.fill(heart);
+  c.save(); c.clip(heart);
+  const fillHeight=14*values.life/10;
+  rect(6,106-fillHeight,16,fillHeight,"#f16a85");
+  c.restore();
+  c.strokeStyle="#ffb6bf"; c.lineWidth=1; c.stroke(heart);
   if (christmas) {
-    rect(62,78,4,11,"#885d48");
-    for (const [top,width,height] of [[51,10,14],[58,16,16],[66,22,17]]) {
+    rect(61,77,6,16,"#885d48");
+    for (const [top,width,height] of [[24,18,26],[37,25,30],[52,34,32]]) {
       for (let y=0; y<height; y+=2) {
         const half=1+Math.floor(y*width/(2*height));
         rect(64-half,top+y,half*2,2, y%6 ? "#317354" : "#39825b");
@@ -193,7 +223,7 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas) {
   rect(207,49,14,2,trim);
 }
 
-function paintPet(canvas, stage, sleeping, peeking, weight) {
+function paintPet(canvas, stage, sleeping, peeking, weight, tired) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 32, 32);
   const rect = (color, x, y, w, h) => {
@@ -236,8 +266,9 @@ function paintPet(canvas, stage, sleeping, peeking, weight) {
   rect(face, 10, 13, 12, 8);
   rect(outline, 9, top + 15, 5, 2);
   rect(outline, 18, top + 15, 5, 2);
-  rect(outline, 11, 15, sleeping ? 3 : 2, sleeping ? 1 : 3);
-  rect(outline, 19, 15, sleeping ? 3 : 2, sleeping ? 1 : 3);
+  const eyeHeight = sleeping ? 1 : tired ? 2 : 3;
+  rect(outline, 11, 15, sleeping ? 3 : 2, eyeHeight);
+  rect(outline, 19, 15, sleeping ? 3 : 2, eyeHeight);
   rect(outline, 15, 19, 2, 1);
   rect("#d9798d", 9, 19, 2, 1);
   rect("#d9798d", 21, 19, 2, 1);
@@ -285,7 +316,10 @@ const ART = {
   clean:["🧹","#48c9b0"], medicine:["🩹","#eb758f"], learn:["📖","#b284e8"],
   light:["🌙","#8d86ea"], new_egg:["🥚","#e0af81"],
 };
-const STAT_ICONS = {energy:"lightning-bolt",hunger:"food",happiness:"dice-5",life:"heart",discipline:"brain"};
+function iconsOnly(config) {
+  return config.icons_only ?? (config.button_labels === false);
+}
+
 
 class NiceTamagotchiCard extends HTMLElement {
   constructor() {
@@ -373,14 +407,7 @@ class NiceTamagotchiCard extends HTMLElement {
         .habitat .sprite { width: 128px; height: 128px; }
         h2 { margin: 14px 0 4px; font-size: 1.3rem; overflow-wrap: anywhere; }
         .secondary { margin: 0 0 8px; }
-        .stats, .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 10px; }
-        .stats { margin: 12px 0 16px; }
-        .stat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 3px; }
-        .stat output { font-variant-numeric: tabular-nums; }
-        meter { grid-column: 1 / -1; width: 100%; height: 9px; appearance: none; }
-        meter::-webkit-meter-bar { background: var(--divider-color); border: 0; border-radius: 8px; }
-        meter::-webkit-meter-optimum-value { background: var(--stat); border-radius: 8px; }
-        meter::-moz-meter-bar { background: var(--stat); }
+        .actions { display:grid; margin-top:12px; }
         .actions button { display: flex; align-items: center; gap: 6px; min-height: 44px;
           padding: 6px 8px; color: var(--primary-text-color); background: var(--secondary-background-color);
           border: 1px solid var(--divider-color); border-radius: 10px; font: inherit; cursor: pointer; }
@@ -397,16 +424,7 @@ class NiceTamagotchiCard extends HTMLElement {
           aspect-ratio:24/11; padding:0; overflow:hidden; border:1px solid #62506c; }
         .room { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
         .habitat .sprite { width:auto; height:80%; aspect-ratio:1; }
-        .detail .status { color:#d5c6e1; font-size:.8rem; margin:6px 0; }
-        .status:empty { display:none; }
-        .stats { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
-        .stat { grid-column:span 2; grid-template-columns:auto 1fr; column-gap:5px;
-          border:1px solid color-mix(in srgb,var(--stat) 50%,#302941);
-          border-radius:13px; padding:6px 8px; background:linear-gradient(130deg,color-mix(in srgb,var(--stat) 17%,#151422),#1b1929); }
-        .stat:nth-child(n+4) { grid-column:span 3; }
-        .stat ha-icon { grid-row:span 2; align-self:center; color:var(--stat); }
-        .stat output { text-align:right; font-weight:700; font-size:.95rem; }
-        .stat meter { grid-column:2; height:6px; }
+        .habitat.dim { filter:brightness(.48) saturate(.8); }
         .actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
         .actions button { flex-direction:column; justify-content:center; text-align:center;
           font-weight:650; font-size:clamp(.72rem,2.4vw,.95rem); padding:9px 3px; border-radius:15px;
@@ -419,7 +437,7 @@ class NiceTamagotchiCard extends HTMLElement {
         .art { font:normal 1.65rem/1.1 system-ui; }
         .actions [data-action=light], .actions [data-action=new_egg] { grid-column:1/-1; flex-direction:row; }
         .actions.icons { display:flex; flex-wrap:wrap; gap:5px; }
-        .actions.icons button { width:38px; min-height:38px; height:38px; padding:3px; border-radius:10px; }
+        .actions.icons button { flex:1 1 32px; min-width:0; min-height:38px; height:38px; padding:3px; border-radius:10px; }
         .actions.icons .art { font-size:1.25rem; }
         .sprite .dream b:first-child { left:56%; top:53%; font-size:.52em; }
         .sprite .dream b:nth-child(2) { left:65%; top:40%; font-size:.76em; }
@@ -455,17 +473,9 @@ class NiceTamagotchiCard extends HTMLElement {
             <div class="habitat"><canvas class="room" width="240" height="110" aria-hidden="true"></canvas>
               ${scenePoints("stars", [[15,18],[31,8],[54,25],[62,11],[23,31]])}
               ${scenePoints("drops", [[14,5],[21,5],[29,5],[35,5],[44,5],[52,5],[63,5]])}
-              ${scenePoints("lights", [[64,54],[62,60],[66,64],[60,69],[68,72],[63,75],[57,79],[70,80]])}
+              ${scenePoints("lights", [[64,30],[61,40],[67,46],[58,55],[69,60],[62,67],[54,76],[73,79]])}
               ${pet}</div>
-            <p class="status secondary"></p>
-            <div class="stats">
-              ${STATS.map(([key, label, color]) => `
-                <div class="stat" data-stat="${key}" title="${label}" style="--stat:${color}">
-                  <ha-icon icon="mdi:${STAT_ICONS[key]}" aria-label="${label}"></ha-icon><output></output>
-                  <meter min="0" max="10" aria-label="${label}" style="--stat:${color}"></meter>
-                </div>`).join("")}
-            </div>
-            <div class="actions ${this.config.button_labels === false ? "icons" : ""}">
+            <div class="actions ${iconsOnly(this.config) ? "icons" : ""}">
               ${Object.entries(ACTIONS).map(([key, [icon, label]]) => `
                 <button type="button" data-action="${key}" style="--accent:${ART[key][1]}"><i class="art" aria-hidden="true">${ART[key][0]}</i><span>${label}</span></button>
               `).join("")}
@@ -516,7 +526,6 @@ class NiceTamagotchiCard extends HTMLElement {
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
     this.buttons = [...this.shadowRoot.querySelectorAll("[data-action]")];
-    this.statRows = [...this.shadowRoot.querySelectorAll("[data-stat]")];
     for (const button of this.buttons) {
       button.addEventListener("click", () => this.press(button.dataset.action));
     }
@@ -534,9 +543,20 @@ class NiceTamagotchiCard extends HTMLElement {
     ].filter(Boolean);
     this.elements[".name"].textContent = [attributes.pet_name ?? "Tamagotchi",
       this.detail && available && STAGES[stage]].filter(Boolean).join(" · ");
-    this.elements[".status"].textContent = available ? status.join(" · ") : "Haustier nicht verfügbar";
-    this.elements[".compact"]?.setAttribute("aria-label",
-      [this.elements[".name"].textContent, this.elements[".status"].textContent].join(" · "));
+    const description = available ? status.join(" · ") : "Haustier nicht verfügbar";
+    if (this.detail) {
+      this.elements[".habitat"].setAttribute("role","img");
+      this.elements[".habitat"].setAttribute("aria-label", [
+        this.elements[".name"].textContent, description,
+        ...[["energy","Energie"],["hunger","Hunger"],["happiness","Glücklich"],
+            ["life","Leben"],["discipline","Disziplin"]]
+          .filter(([key]) => attributes[key] != null)
+          .map(([key,label]) => label + " " + attributes[key]),
+      ].filter(Boolean).join(" · "));
+    } else {
+      this.elements[".status"].textContent = description;
+      this.elements[".compact"].setAttribute("aria-label", [this.elements[".name"].textContent,description].join(" · "));
+    }
     const canvas = this.elements[".sprite canvas"];
     const bubble = this.elements[".bubble"];
     bubble.textContent = attributes.greeting || "";
@@ -559,22 +579,29 @@ class NiceTamagotchiCard extends HTMLElement {
       const christmas = this.config.celebrate === true && local.month === 12 && local.day <= 26;
       const day = weather.daylight ?? (night ? .05 : .85);
       const lamp = attributes.light_on !== false && (weather.daylight === null ? day < .5 : weather.dark);
-      const roomKey = [day, lamp, night, rain, christmas].join(":");
+      this.elements[".habitat"].classList.toggle("dim", attributes.light_on === false &&
+        (weather.daylight === null ? night : weather.dark));
+      const values = {};
+      for (const key of ["discipline","happiness","life","hunger"]) {
+        values[key] = Math.max(0, Math.min(10, Number(attributes[key]) || 0));
+      }
+      const roomKey = [day, lamp, night, rain, christmas, ...Object.values(values)].join(":");
       if (this.roomKey !== roomKey) {
-        paintRoom(this.elements[".room"], day, lamp, night, rain, christmas);
+        paintRoom(this.elements[".room"], day, lamp, night, rain, christmas, values);
         this.shadowRoot.querySelector(".drops").hidden = !rain;
         this.shadowRoot.querySelector(".stars").hidden = !night || rain;
         this.shadowRoot.querySelector(".lights").hidden = !christmas;
         this.roomKey = roomKey;
       }
     }
-    const spriteKey = [stage, sleep, night, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
+    const tired = attributes.tired ?? (attributes.energy != null && attributes.energy < 3);
+    const spriteKey = [stage, sleep, tired, night, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
       canvas.parentElement.dataset.stage = stage;
       canvas.parentElement.classList.toggle("asleep", sleep);
-      paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1);
-      paintWeather(canvas, stage, weather, this.detail, !this.detail && night);
+      paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1, tired);
+      paintWeather(canvas, stage, weather, this.detail, !this.detail && night && !sleep);
       if (attributes.dirty || attributes.bag) {
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = attributes.bag ? "#3d6261" : "#805437";
@@ -612,12 +639,6 @@ class NiceTamagotchiCard extends HTMLElement {
     this.elements[".habitat"].classList.toggle("sleeping", sleep);
     this.elements[".weight span"].textContent = available
       ? `${Number(attributes.weight).toLocaleString("de-DE")} kg` : "";
-    for (const row of this.statRows) {
-      const value = Number(attributes[row.dataset.stat]);
-      row.querySelector("meter").value = Number.isFinite(value) ? value : 0;
-      row.querySelector("output").textContent = Number.isFinite(value)
-        ? value.toLocaleString("de-DE") : "–";
-    }
     for (const button of this.buttons) {
       const action = button.dataset.action;
       button.hidden = action === "new_egg";
@@ -629,7 +650,7 @@ class NiceTamagotchiCard extends HTMLElement {
         button.querySelector("span").textContent = (attributes.light_on ?? !sleep) ? "Licht aus" : "Licht an";
       }
       const label = button.querySelector("span");
-      label.hidden = this.config.button_labels === false;
+      label.hidden = iconsOnly(this.config);
       button.title = label.textContent;
       button.setAttribute("aria-label", label.textContent);
     }
@@ -677,7 +698,7 @@ class NiceTamagotchiEditor extends HTMLElement {
       </style>
       <label>Widget<select id="mode"><option value="compact">Kompakt</option><option value="minimal">Minimal</option><option value="detail">Detail</option></select></label>
       <div id="appearance">
-        <label><input data-setting="show_border" type="checkbox">Rahmen anzeigen</label>
+        <label><input data-setting="show_border" role="switch" type="checkbox">Rahmen anzeigen</label>
         <label>Hintergrund<select data-setting="background">
           <option value="theme">Theme-Farbe</option><option value="transparent">Transparent</option><option value="color">Eigene Farbe</option>
         </select></label>
@@ -690,8 +711,8 @@ class NiceTamagotchiEditor extends HTMLElement {
       </div>
       <div id="detail-fields">
       <label><input data-setting="celebrate" role="switch" type="checkbox">Feste feiern</label>
-      <label id="labels-field"><input data-setting="button_labels" type="checkbox">Namen neben den Pflege-Symbolen anzeigen</label>
-      <label id="debug-field"><input data-setting="debug" type="checkbox">Debug-Protokoll anzeigen</label>
+      <label id="labels-field"><input data-setting="icons_only" role="switch" type="checkbox">Nur Symbole</label>
+      <label id="debug-field"><input data-setting="debug" role="switch" type="checkbox">Debug-Protokoll anzeigen</label>
       </div>
       <label>Klickaktion<select id="action"><option value="navigate">Link oder Bubble-Popup öffnen</option><option value="none">Keine Aktion</option></select></label>
       <label>Ziel (Popup-Hash oder Dashboard-Pfad)<input id="path" placeholder="#tamagotchi"></label>`;
@@ -721,7 +742,8 @@ class NiceTamagotchiEditor extends HTMLElement {
     this.shadowRoot.querySelector("#compact-fields").hidden = this.mode.value !== "compact";
     for (const control of this.settings) {
       const key = control.dataset.setting;
-      if (control.type === "checkbox") control.checked = ["debug","celebrate"].includes(key) ? config[key] === true : config[key] !== false;
+      if (key === "icons_only") control.checked = iconsOnly(config);
+      else if (control.type === "checkbox") control.checked = ["debug","celebrate"].includes(key) ? config[key] === true : config[key] !== false;
       else control.value = config[key] ?? (key === "background" ? "theme" : "#282828");
       if (key === "background_color") control.parentElement.hidden = config.background !== "color";
     }
