@@ -5,6 +5,12 @@ from dataclasses import asdict, replace
 from datetime import timedelta
 from pathlib import Path
 from time import time
+from random import choice
+from urllib.parse import urlsplit
+
+from homeassistant.components.lovelace import LOVELACE_DATA
+from homeassistant.components.lovelace.resources import ResourceStorageCollection
+from homeassistant.loader import async_get_integration
 
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
@@ -18,6 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, FRONTEND_URL
 from .game import Pet
+from .steam import SteamLibrary, art_dir
 
 PLATFORMS = (Platform.SENSOR, Platform.BUTTON)
 
@@ -29,6 +36,7 @@ class PetRuntime:
         self.hass = hass
         self.pet = pet
         self.store = store
+        self.steam = SteamLibrary(hass)
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self.lock = asyncio.Lock()
 
@@ -56,7 +64,9 @@ class PetRuntime:
             if action == "new_egg" or (action == "clean" and updated.deadline is None):
                 updated = Pet.hatch_egg(now)
             else:
-                updated.care(action, dt_util.now().date().isoformat())
+                apps = self.steam.cache.get("apps", [])
+                game_id = choice(apps) if action == "play" and apps else None
+                updated.care(action, dt_util.now().date().isoformat(), game_id)
             await self.store.async_save(asdict(updated))
             self.pet = updated
             async_dispatcher_send(self.hass, self.signal)
@@ -72,9 +82,28 @@ def _store(hass, entry):
 async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
     """Make the dashboard module available at a stable URL."""
     path = Path(__file__).parent / "frontend" / "nice-tamagotchi-card.js"
+    artwork = art_dir(hass)
+    await hass.async_add_executor_job(lambda: artwork.mkdir(parents=True, exist_ok=True))
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(FRONTEND_URL, str(path), cache_headers=False)]
+        [StaticPathConfig(FRONTEND_URL, str(path), cache_headers=False),
+         StaticPathConfig("/nice_tamagotchi/art", str(artwork), cache_headers=True)]
     )
+    resources = hass.data[LOVELACE_DATA].resources
+    if isinstance(resources, ResourceStorageCollection):
+        await resources.async_get_info()
+        version = (await async_get_integration(hass, DOMAIN)).version
+        url = f"{FRONTEND_URL}?v={version}"
+        matches = [item for item in resources.async_items()
+                   if item["url"].startswith("/") and urlsplit(item["url"]).path == FRONTEND_URL]
+        data = {"url": url, "res_type": "module"}
+        if not matches:
+            await resources.async_create_item(data)
+        else:
+            first, *duplicates = matches
+            if first["url"] != url or first["type"] != "module":
+                await resources.async_update_item(first["id"], data)
+            for item in duplicates:
+                await resources.async_delete_item(item["id"])
     return True
 
 
@@ -87,6 +116,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool:
     pet.advance(now)
     await store.async_save(asdict(pet))
     runtime = entry.runtime_data = PetRuntime(hass, entry, pet, store)
+    await runtime.steam.load()
+    entry.async_create_background_task(hass, runtime.steam.refresh(), "Steam artwork")
+    entry.async_on_unload(async_track_time_interval(hass, runtime.steam.refresh, timedelta(hours=1)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(
         async_track_time_interval(hass, runtime.tick, timedelta(minutes=1))

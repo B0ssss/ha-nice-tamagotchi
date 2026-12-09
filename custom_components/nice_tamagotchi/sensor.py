@@ -69,6 +69,8 @@ class PetSensor(SensorEntity):
             ),
             "exhaustion_minutes": pet.exhaustion_minutes,
             "environment_entities": dict(self.entry.options),
+            "playing_until": pet.playing_until,
+            "game_id": pet.game_id,
             "history": pet.history,
             "pet_name": self.pet_name,
             "hunger": round(pet.hunger, 1),

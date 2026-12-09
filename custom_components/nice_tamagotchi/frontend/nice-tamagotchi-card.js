@@ -79,8 +79,8 @@ function scenePoints(kind, points) {
   ).join("")}</div>`;
 }
 
-function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
-  const c = canvas.getContext("2d");
+function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, values) {
+  let c = canvas.getContext("2d");
   const rect = (x, y, w, h, color) => {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -133,21 +133,29 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
     const h = 4+(i*7)%13;
     rect(11+i*5.5, 57-h, 6, h, "#40466d");
   }
+  c = foreground.getContext("2d");
+  c.clearRect(0, 0, 240, 110);
   rect(37, 3, 3, 56, wood); rect(10, 32, 57, 2, wood);
   rect(6, 58, 65, 3, trim); rect(7, 61, 63, 2, wood);
   glow(40, 45, 80, `rgba(255,225,164,${daylight*.32})`);
-  // The ten book slots all sit above the bed, where each spine is visible.
-  rect(181,50,55,42,edge); rect(183,51,51,39,wood);
+  // Books accumulate on the shelf above the computer.
+  rect(190, 8, 47, 19, edge);
+  rect(192, 10, 43, 15, "#423044");
+  rect(188, 25, 50, 3, trim);
   const books = ["#718c88","#b39373","#b55767","#7973ab","#af795b"];
-  for (const y of [53,71]) {
-    rect(185,y,47,15,"#35283f");
-    rect(183,y+15,51,2,trim);
-  }
   for (let i=0; i<values.discipline; i++) {
-    const h=10+i*3%5, x=186+i*4.5;
-    rect(Math.floor(x),68-h,3,h,books[i%5]);
-    rect(Math.floor(x),69-h,3,1,"#e4c7a6");
+    const h=10+i*3%5, x=193+i*4;
+    rect(x,25-h,3,h,books[i%5]);
+    rect(x,26-h,3,1,"#e4c7a6");
   }
+  // Monitor, desk, keyboard and upholstered chair.
+  rect(184,40,49,32,edge); rect(186,42,45,27,"#222938");
+  rect(206,72,5,4,edge); rect(198,75,21,2,"#958298");
+  rect(175,80,62,4,wood); rect(175,79,62,2,trim);
+  rect(178,84,4,14,wood); rect(231,84,4,14,wood);
+  rect(180,77,18,2,"#a495a9"); rect(200,78,4,1,"#bca8ba");
+  rect(160,68,4,19,"#684764"); rect(162,84,17,4,"#9d7487");
+  rect(165,88,3,8,wood); rect(175,88,3,8,wood);
 
   // Ten slices of one four-leaf silhouette, with a visible empty outline.
   rect(161,5,28,30,wood); rect(163,7,24,26,"#bca98f");
@@ -164,7 +172,7 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
     if (fraction) rect(165+i*2,10,1.85*fraction,20,i%2 ? "#469456" : "#35824c");
   }
   c.restore();
-  rect(196,22,44,2,trim); rect(198,24,40,2,wood);
+
   function vine(x, y, length) {
     for(let i=0; i<length; i++) {
       const a=x+(i%2 ? 2 : -1);
@@ -173,7 +181,7 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
       rect(a,y+i*4+2,2,2,"#77944c");
     }
   }
-  for(const [x,n] of [[5,10],[13,5],[21,2],[70,6],[75,3],[212,5],[222,8],[232,6]]) vine(x,0,n);
+  for(const [x,n] of [[5,10],[13,5],[21,2],[70,6],[75,3],[212,1],[222,2],[232,1]]) vine(x,0,n);
   rect(8,80,40,4,edge); rect(9,80,38,2,trim);
   rect(11,84,3,13,wood); rect(42,84,3,13,wood);
   rect(19,72,10,8,"#a58cac"); rect(17,70,14,3,"#c6aec4");
@@ -182,8 +190,11 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
   }
   oval(117,96,59,9,"#49314e"); oval(117,95,57,8,"#c67b8b");
   oval(117,95,49,6,"#efab87"); oval(117,94,41,4,"#bf7889");
-  oval(207,89,22,10,"#544364"); oval(207,87,22,9,"#ad8abe");
-  oval(207,85,16,5,"#5c526e"); oval(208,86,12,3,"#76678a");
+  if (values.dirty || values.bag) {
+    const color = values.bag ? "#456661" : "#805437";
+    rect(90,95,8,3,color); rect(92,93,5,2,color); rect(93,91,2,2,color);
+    if (values.bag) rect(92,93,5,1,"#e7c56e");
+  }
   // A low bowl in the foreground. Each point adds one piece to the pile.
   oval(166,99,13,3,"#473345");
   rect(155,93,22,5,"#af5b47"); rect(157,98,18,2,"#824840");
@@ -216,14 +227,16 @@ function paintRoom(canvas, daylight, lamp, night, rain, christmas, values) {
     }
   }
   // A fixed cat-shaped lamp on the shelf.
+  c.save(); c.translate(-65, 0);
   if (lamp) glow(214,45,20,"rgba(255,184,76,.72)");
   const shell=lamp ? "#ffc56c" : "#816e84";
   rect(208,40,12,9,shell); rect(208,38,3,4,shell); rect(217,38,3,4,shell);
   rect(210,44,2,1,wood); rect(216,44,2,1,wood); rect(213,46,2,1,wood);
   rect(207,49,14,2,trim);
+  c.restore();
 }
 
-function paintPet(canvas, stage, sleeping, peeking, weight, tired) {
+function paintPet(canvas, stage, sleeping, peeking, weight, tired, seated) {
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, 32, 32);
   const rect = (color, x, y, w, h) => {
@@ -264,8 +277,16 @@ function paintPet(canvas, stage, sleeping, peeking, weight, tired) {
   rect(body, 19, ear + 1, 3, top - ear);
   rect(body, edge(7) + 1, top + 1, edge(25) - edge(7) - 2, 13);
   rect(face, 10, 13, 12, 8);
-  rect(outline, 9, top + 15, 5, 2);
-  rect(outline, 18, top + 15, 5, 2);
+  if (seated) {
+    rect(outline, 12, top + 14, 7, 3);
+    rect(outline, 19, top + 13, 7, 3);
+    rect(body, 19, top + 13, 6, 1);
+    rect(outline, 21, 19, 7, 3);
+    rect(face, 22, 19, 5, 2);
+  } else {
+    rect(outline, 9, top + 15, 5, 2);
+    rect(outline, 18, top + 15, 5, 2);
+  }
   const eyeHeight = sleeping ? 1 : tired ? 2 : 3;
   rect(outline, 11, 15, sleeping ? 3 : 2, eyeHeight);
   rect(outline, 19, 15, sleeping ? 3 : 2, eyeHeight);
@@ -424,6 +445,11 @@ class NiceTamagotchiCard extends HTMLElement {
           aspect-ratio:24/11; padding:0; overflow:hidden; border:1px solid #62506c; }
         .room { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
         .habitat .sprite { width:auto; height:80%; aspect-ratio:1; }
+        .foreground, .monitor { position:absolute; pointer-events:none; }
+        .foreground { inset:0; }
+        .monitor { left:77.5%; top:38.18%; width:18.75%; height:24.55%; object-fit:contain; background:#161924; }
+        .habitat.playing .sprite { position:absolute; left:60%; bottom:13%; height:56%; }
+        .habitat.playing canvas.awake { animation:none; }
         .habitat.dim { filter:brightness(.48) saturate(.8); }
         .actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
         .actions button { flex-direction:column; justify-content:center; text-align:center;
@@ -473,6 +499,8 @@ class NiceTamagotchiCard extends HTMLElement {
             <div class="habitat"><canvas class="room" width="240" height="110" aria-hidden="true"></canvas>
               ${scenePoints("stars", [[15,18],[31,8],[54,25],[62,11],[23,31]])}
               ${scenePoints("drops", [[14,5],[21,5],[29,5],[35,5],[44,5],[52,5],[63,5]])}
+              <canvas class="foreground" width="240" height="110" aria-hidden="true"></canvas>
+              <img class="monitor" hidden alt="Steam-Spiel auf Pauls Monitor">
               ${scenePoints("lights", [[64,30],[61,40],[67,46],[58,55],[69,60],[62,67],[54,76],[73,79]])}
               ${pet}</div>
             <div class="actions ${iconsOnly(this.config) ? "icons" : ""}">
@@ -585,9 +613,17 @@ class NiceTamagotchiCard extends HTMLElement {
       for (const key of ["discipline","happiness","life","hunger"]) {
         values[key] = Math.max(0, Math.min(10, Number(attributes[key]) || 0));
       }
+      const playing = Boolean(attributes.playing_until);
+      this.elements[".habitat"].classList.toggle("playing", playing);
+      const screen = this.shadowRoot.querySelector(".monitor");
+      const art = playing && /^\d+$/.test(attributes.game_id) ? "/nice_tamagotchi/art/" + attributes.game_id + ".jpg" : "";
+      screen.hidden = !art;
+      if (art && screen.getAttribute("src") !== art) screen.src = art;
+      values.dirty = attributes.dirty;
+      values.bag = attributes.bag;
       const roomKey = [day, lamp, night, rain, christmas, ...Object.values(values)].join(":");
       if (this.roomKey !== roomKey) {
-        paintRoom(this.elements[".room"], day, lamp, night, rain, christmas, values);
+        paintRoom(this.elements[".room"], this.shadowRoot.querySelector(".foreground"), day, lamp, night, rain, christmas, values);
         this.shadowRoot.querySelector(".drops").hidden = !rain;
         this.shadowRoot.querySelector(".stars").hidden = !night || rain;
         this.shadowRoot.querySelector(".lights").hidden = !christmas;
@@ -595,14 +631,15 @@ class NiceTamagotchiCard extends HTMLElement {
       }
     }
     const tired = attributes.tired ?? (attributes.energy != null && attributes.energy < 3);
-    const spriteKey = [stage, sleep, tired, night, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
+    const seated = this.detail && Boolean(attributes.playing_until);
+    const spriteKey = [seated, stage, sleep, tired, night, attributes.weight, attributes.sick, attributes.lesson_warning, weather.scarf, weather.dark, weather.umbrella, attributes.dirty, attributes.bag].join(":");
     if (this.spriteKey !== spriteKey) {
       this.spriteKey = spriteKey;
       canvas.parentElement.dataset.stage = stage;
       canvas.parentElement.classList.toggle("asleep", sleep);
-      paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1, tired);
+      paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1, tired, seated);
       paintWeather(canvas, stage, weather, this.detail, !this.detail && night && !sleep);
-      if (attributes.dirty || attributes.bag) {
+      if (!this.detail && (attributes.dirty || attributes.bag)) {
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = attributes.bag ? "#3d6261" : "#805437";
         ctx.fillRect(25, 18, 6, 3);
@@ -613,7 +650,7 @@ class NiceTamagotchiCard extends HTMLElement {
           ctx.fillRect(26, 15, 4, 1);
         }
       }
-      paintCareItems(canvas.getContext("2d"), stage, attributes.sick, this.detail && attributes.lesson_warning, this.minimal);
+      paintCareItems(canvas.getContext("2d"), stage, attributes.sick, this.detail && !seated && attributes.lesson_warning, this.minimal);
     }
     if (this.lastTrick != null && attributes.trick_at && this.lastTrick !== attributes.trick_at &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -630,7 +667,8 @@ class NiceTamagotchiCard extends HTMLElement {
         const row = document.createElement("li");
         const time = new Date(entry.at * 1000).toLocaleString("de-DE");
         const deltas = Object.entries(entry.changes).map(([key, value]) =>
-          key + " " + value.toLocaleString("de-DE", {signDisplay:"always", maximumFractionDigits:2}));
+          key + " " + value.toLocaleString("de-DE", {signDisplay:"always", maximumFractionDigits:2}) +
+          (entry.totals?.[key] == null ? "" : " (" + entry.totals[key].toLocaleString("de-DE", {maximumFractionDigits:2}) + ")"));
         row.textContent = [time, entry.event, ...deltas].join(" · ");
         return row;
       });

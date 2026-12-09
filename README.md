@@ -12,7 +12,7 @@ Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Update
 
 ## Dashboard
 
-1. Aktiviere bei Bedarf den erweiterten Modus in deinem Home-Assistant-Profil. Öffne **Einstellungen → Dashboards → ⋮ → Ressourcen** und füge `/nice_tamagotchi/nice-tamagotchi-card.js` als **JavaScript-Modul** hinzu. Lade die Dashboard-Seite danach neu.
+1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.11.0`, Typ `module`).
 2. Füge eine Karte **Nice Tamagotchi** hinzu. Wähle im visuellen Editor **Kompakt**, als Klickaktion **Link oder Bubble-Popup öffnen** und als Ziel `#tamagotchi`. Auch ein Dashboard-Pfad oder **Keine Aktion** sind möglich.
 3. Füge in derselben Ansicht eine **Bubble Card** vom Typ **Pop-up** hinzu und setze ihren Hash auf `#tamagotchi`. Füge darin eine **Nice Tamagotchi**-Karte hinzu und wähle im Editor **Detail**. Das [Dashboard-Beispiel](examples/dashboard.yaml) zeigt beide Karten für Bubble Card mit integrierter Kartenliste.
 
@@ -76,8 +76,8 @@ Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verst
 | Aktion | Wirkung |
 | --- | --- |
 | Füttern | Hunger +2, Gewicht +0,1 kg |
-| Snack geben | Hunger +1, Glücklich +2, Gewicht +0,3 kg. Leben bleibt gleich. |
-| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie. |
+| Snack geben | Hunger +1, Glücklich +2, Gewicht +0,3 kg. Leben bleibt gleich. Nur bei Hunger unter 9. |
+| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Erfordert mindestens 1 Energie, Glücklich unter 9 und ein gesundes, waches Tier. |
 | Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. Nach der Opa-Phase entfernt ein Klick den Grabstein und startet mit einem neuen Ei. |
 | Medizin geben | Bei Krankheit Leben +2, ab Disziplin 8 Leben +3 (maximal 10). Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
 | Lernen | Disziplin +1, Energie −0,5, Glücklich zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glücklich, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
@@ -123,3 +123,11 @@ Die Spielregeln lassen sich ohne Home Assistant testen.
 python -m unittest discover -s tests -v
 node --check custom_components/nice_tamagotchi/frontend/nice-tamagotchi-card.js
 ```
+
+### Computer und Spielprotokoll
+
+Rechts im Zimmer steht ein Computer. Im Regal darüber zeigt jedes Buch einen Disziplinpunkt. Beim Spielen sitzt das Tier 30 Minuten am Rechner. Spielen und Lernen sind währenddessen gesperrt. Füttern, Snacks und Aufräumen sind nach den üblichen Regeln möglich. Häufchen landen auf dem Teppich. Bei Krankheit oder Schlaf endet die Runde vorzeitig. Ein Neustart erhält die verbleibende Spielzeit.
+
+Bei der Einrichtung und danach alle sieben Tage lädt Home Assistant die Gold-Auswahl des neuesten veröffentlichten Monats der Steam Top Monthly Releases samt offiziellen Spielgrafiken. Jede Runde zeigt einen zufälligen Titel auf dem Monitor. Bei einem Steam-Ausfall bleibt die letzte gespeicherte Auswahl verfügbar. Vor dem ersten erfolgreichen Abruf kann das Tier bereits ohne Spielgrafik spielen. Zwischen den Runden ist der Monitor aus.
+
+Unter **Letzte Ereignisse** steht bei neuen Einträgen hinter jeder Änderung der damalige Gesamtwert, etwa **Hunger −0,03 (8,47)**.

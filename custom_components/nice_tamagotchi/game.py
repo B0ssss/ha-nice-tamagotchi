@@ -70,6 +70,8 @@ class Pet:
     last_play_day: str = ""
     trick_at: float | None = None
 
+    playing_until: float | None = None
+    game_id: str | None = None
     last_care_at: float | None = None
 
     @property
@@ -104,6 +106,7 @@ class Pet:
 
     def sleep(self):
         if not self.sleeping:
+            self.stop_playing()
             self.sleeping = True
             self.rested_at = self.updated_at + 2 * HOUR
             self.record("Eingeschlafen")
@@ -125,7 +128,12 @@ class Pet:
             elif before["energy"] != 10:
                 self.record("Ausgeschlafen", before)
 
+    def stop_playing(self):
+        self.playing_until = None
+        self.game_id = None
+
     def illness(self, reason):
+        self.stop_playing()
         before = self.snapshot()
         if not self.ill:
             self.life = stat(self.life - 3)
@@ -148,7 +156,9 @@ class Pet:
                 for key, delta in previous["changes"].items():
                     changes[key] = changes.get(key, 0) + delta
                 history = history[:-1]
-        self.history = [*history[-9:], {"at": self.updated_at, "event": name, "changes": changes}]
+        totals = {label: getattr(self, key) for key, label in LABELS.items() if label in changes}
+        self.history = [*history[-9:], {"at": self.updated_at, "event": name,
+                                       "changes": changes, "totals": totals}]
 
     @classmethod
     def hatch_egg(cls, now):
@@ -180,10 +190,13 @@ class Pet:
             return ["clean", "new_egg"]
         if self.sleeping:
             return ["light"]
-        actions = ["feed", "snack", "light"]
-        if self.energy >= 1:
+        actions = ["feed", "light"]
+        if self.hunger < 9:
+            actions.append("snack")
+        ready = self.energy >= 1 and self.playing_until is None
+        if ready and self.happiness < 9 and not self.sick:
             actions.append("play")
-        if self.energy >= 1 and self.happiness >= 3 and self.weight < 10 and self.discipline < 10:
+        if ready and self.happiness >= 3 and self.weight < 10 and self.discipline < 10:
             actions.append("learn")
         if self.dirty or self.bag:
             actions.append("clean")
@@ -201,6 +214,7 @@ class Pet:
             before = self.snapshot()
             self.stage += 1
             if self.stage == len(STAGES) - 1:
+                self.stop_playing()
                 self.deadline = None
                 self.sleeping = False
                 self.dirty = False
@@ -221,6 +235,8 @@ class Pet:
             self.dirty_due = self.updated_at + uniform(5, 6) * HOUR
         while self.updated_at < until:
             end = until
+            if self.playing_until is not None:
+                end = min(end, self.playing_until)
             if self.dirty_due is not None:
                 end = min(end, self.dirty_due)
             if self.sleeping and self.rested_at > self.updated_at:
@@ -280,9 +296,11 @@ class Pet:
             if self.dirty_due is not None and end >= self.dirty_due:
                 self.illness("Krank durch Kot")
                 self.dirty_due = None
+            if self.playing_until is not None and (end >= self.playing_until or self.sick):
+                self.stop_playing()
             self.finish_rest()
 
-    def care(self, action, local_day=None):
+    def care(self, action, local_day=None, game_id=None):
         """Apply one available action."""
         if action not in self.available_actions:
             raise ValueError(f"Unavailable care action: {action}")
@@ -301,6 +319,8 @@ class Pet:
                 self.hunger = stat(self.hunger + 1)
                 self.happiness = stat(self.happiness + 2)
             case "play":
+                self.playing_until = self.updated_at + HOUR / 2
+                self.game_id = game_id
                 day = local_day or datetime.fromtimestamp(self.updated_at, UTC).date().isoformat()
                 trick = self.discipline >= 6 and self.last_play_day != day
                 self.last_play_day = day

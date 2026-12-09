@@ -78,9 +78,7 @@ class PetTests(unittest.TestCase):
         self.assertEqual((self.pet.hunger, self.pet.weight), (2, 1.1))
         self.pet.care("snack")
         self.assertEqual((self.pet.hunger, self.pet.happiness, self.pet.life), (3, 9, 4))
-        self.pet.care("play")
-        self.assertEqual(self.pet.happiness, 10)
-        self.assertAlmostEqual(self.pet.weight, 1.4 * 0.95)
+        self.assertNotIn("play", self.pet.available_actions)
         self.pet.care("medicine")
         self.assertEqual((self.pet.life, self.pet.discipline), (6, 0))
         self.assertNotIn("medicine", self.pet.available_actions)
@@ -167,11 +165,44 @@ class PetTests(unittest.TestCase):
         self.assertEqual(p.life, 7)
         p.care("play", "2026-12-08")
         self.assertEqual(p.happiness, 3)
+        p.advance(game.HOUR / 2)
         p = game.Pet(**asdict(p))
         p.care("play", "2026-12-08")
-        self.assertEqual(p.happiness, 5)
+        self.assertEqual(p.happiness, 4.75)
+        p.advance(game.HOUR)
         p.care("play", "2026-12-09")
-        self.assertEqual(p.happiness, 8)
+        self.assertEqual(p.happiness, 7.5)
+
+    def test_computer_session_and_thresholds(self):
+        p = game.Pet(0, 4, game.DAY, hunger=9, happiness=9)
+        self.assertNotIn("snack", p.available_actions)
+        self.assertNotIn("play", p.available_actions)
+        p.happiness = p.hunger = 8.99
+        p.care("play", game_id="123")
+        p = game.Pet(**asdict(p))
+        p.advance(1799)
+        self.assertEqual(p.game_id, "123")
+        self.assertNotIn("play", p.available_actions)
+        self.assertNotIn("learn", p.available_actions)
+        p.care("snack")
+        p.care("feed")
+        p.advance(1800)
+        self.assertIsNone(p.playing_until)
+        self.assertIsNone(p.game_id)
+        self.assertIn("learn", p.available_actions)
+        p.happiness = 7
+        p.care("play")
+        p.illness("Krank durch Kot")
+        self.assertIsNone(p.playing_until)
+        self.assertNotIn("play", p.available_actions)
+
+    def test_time_event_totals(self):
+        p = game.Pet(0, 4, game.DAY)
+        p.advance(60)
+        p.advance(120)
+        event = p.history[-1]
+        self.assertAlmostEqual(event["changes"]["Hunger"], -2 / 60)
+        self.assertAlmostEqual(event["totals"]["Hunger"], 10 - 2 / 60)
 
     def test_sleep_bonus_and_cooldown_survive_restart(self):
         p = game.Pet(0, 4, 15 * game.DAY, hunger=5, life=8.5)
