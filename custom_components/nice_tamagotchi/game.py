@@ -79,8 +79,7 @@ class Pet:
     rope_score: int = 0
     rope_best: int = 0
     learned_at: float | None = None
-    idle: str = ""
-    idle_until: float | None = None
+    reward_since: float | None = None
     last_care_at: float | None = None
 
     @property
@@ -108,6 +107,9 @@ class Pet:
                                      for k, v in item["changes"].items()}}
                 for item in self.history
             ]
+        if self.playing_until is not None and self.reward_since is None:
+            # A 0.12 save already received rewards through its snapshot time.
+            self.reward_since = self.updated_at
         if self.sleeping and self.rested_at is None:
             # Previously only switching the light off could initiate sleep.
             self.light_on = False
@@ -137,20 +139,23 @@ class Pet:
             elif before["energy"] != 10:
                 self.record("Ausgeschlafen", before)
 
-    def stop_idle(self):
-        if self.idle:
-            self.record(self.idle + " beendet")
-            self.idle = ""
-            self.idle_until = None
-
     def stop_rope(self):
         if self.rope_target is not None:
             self.record(f"Seilspringen beendet ({self.rope_score})")
             self.rope_target = None
 
     def stop_playing(self):
-        self.stop_idle()
         self.stop_rope()
+        if self.playing_until is not None:
+            hours = max(0, min(self.updated_at, self.playing_until) - self.reward_since) / HOUR
+            before = self.snapshot()
+            if self.play_gain:
+                self.happiness = stat(self.happiness + 2 * self.play_gain * hours)
+                self.weight = max(0, self.weight - self.play_weight * .1 * hours)
+                # The extra energy cost was already deducted during play.
+                before["energy"] += hours
+            self.record("hat am Computer gespielt.", before)
+        self.reward_since = None
         self.play_gain = 0
         self.playing_until = None
         self.game_id = None
@@ -205,9 +210,13 @@ class Pet:
         return sum(t > self.updated_at - HOUR for t in self.lessons) >= 2
 
     @property
+    def learning(self):
+        return self.learned_at is not None and self.updated_at < self.learned_at + 5
+
+    @property
     def available_actions(self):
         """List buttons that can be used in the current state."""
-        if self.stage == 0:
+        if self.stage == 0 or self.learning:
             return []
         if self.stage == len(STAGES) - 1:
             return ["clean", "new_egg"]
@@ -238,10 +247,11 @@ class Pet:
         while self.deadline is not None and self.deadline <= now:
             boundary = self.deadline
             self._decay(boundary)
+            if self.stage == len(STAGES) - 2:
+                self.stop_playing()
             before = self.snapshot()
             self.stage += 1
             if self.stage == len(STAGES) - 1:
-                self.stop_playing()
                 self.deadline = None
                 self.sleeping = False
                 self.dirty = False
@@ -264,8 +274,6 @@ class Pet:
             end = until
             if self.rope_target is not None:
                 end = min(end, self.rope_target + 0.35)
-            if self.idle_until is not None:
-                end = min(end, self.idle_until)
             if self.playing_until is not None:
                 end = min(end, self.playing_until)
             if self.dirty_due is not None:
@@ -291,20 +299,19 @@ class Pet:
                 hungry_hours = max(0, hours - self.hunger / HUNGER_RATE[self.stage])
                 self.energy = stat(self.energy - energy_rate * hours)
                 self.hunger = stat(self.hunger - HUNGER_RATE[self.stage] * hours)
-                self.happiness = stat(self.happiness + (2 * self.play_gain - 0.3 - (0.2 if self.dirty else 0)) * hours)
+                self.happiness = stat(self.happiness - (0.3 + (0.2 if self.dirty else 0)) * hours)
                 self.life = stat(self.life - 0.5 * hungry_hours)
                 if before["life"] > 4 and self.life <= 4.000000001 and not self.ill:
                     self.life = 4
                     self.energy = min(self.energy, 2)
-                if self.play_gain:
-                    self.weight = max(0, self.weight - self.play_weight * 0.1 * hours)
                 remaining = hours
                 for lower, rate in ((8, .15), (6, .1), (3, .05), (0, .025)):
                     if self.discipline > lower:
                         loss = min(self.discipline - lower, remaining * rate)
                         self.discipline -= loss
                         remaining = max(0, remaining - loss / rate)
-                self.record("Zeit", before)
+                if self.playing_until is None:
+                    self.record("Zeit", before)
                 if self.packing_left is not None:
                     self.packing_left -= elapsed
                     if self.packing_left < 0.000001:
@@ -333,8 +340,6 @@ class Pet:
                 self.stop_playing()
             if self.rope_target is not None and (end >= self.rope_target + .35 or self.sick):
                 self.stop_rope()
-            if self.idle_until is not None and (end >= self.idle_until or self.sick):
-                self.stop_idle()
             self.finish_rest()
 
     def care(self, action, local_day=None, game_id=None):
@@ -343,7 +348,6 @@ class Pet:
             raise ValueError(f"Unavailable care action: {action}")
         self.last_care_at = self.updated_at
         before = self.snapshot()
-        self.stop_idle()
         event = ACTION_NAMES[action]
         was_sick = self.sick
         if action in ("feed", "snack"):
@@ -364,7 +368,8 @@ class Pet:
                 self.last_play_day = day
                 if trick:
                     self.trick_at = self.updated_at
-                    event = "Trick gezeigt"
+                event = "fängt an, am Computer zu spielen."
+                self.reward_since = self.updated_at
                 self.play_gain = 3 if trick else 2
                 self.play_weight = self.weight
             case "rope":
@@ -382,7 +387,7 @@ class Pet:
                 self.weight = max(0, self.weight - .005)
                 self.rope_target = self.updated_at + max(.85, 2 * .97 ** self.rope_score)
             case "clean":
-                event = "Mülltüte entsorgt" if self.bag else "Haufen entfernt"
+                event = "Papiertüte entsorgt" if self.bag else "Haufen entfernt"
                 self.bag = False
                 self.packing_left = None
                 self.dirty = False

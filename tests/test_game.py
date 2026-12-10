@@ -84,9 +84,10 @@ class PetTests(unittest.TestCase):
         self.assertEqual((self.pet.life, self.pet.discipline), (6, 0))
         self.assertNotIn("medicine", self.pet.available_actions)
         for _ in range(3):
+            self.pet.advance(self.pet.updated_at + 5)
             self.pet.care("learn")
         self.assertTrue(self.pet.sick)
-        self.assertEqual(self.pet.discipline, 3)
+        self.assertAlmostEqual(self.pet.discipline, 3 - 10 * .025 / game.HOUR)
         self.assertLessEqual(self.pet.happiness, 7)
         self.pet.happiness = 2.9
         self.assertNotIn("learn", self.pet.available_actions)
@@ -139,6 +140,8 @@ class PetTests(unittest.TestCase):
         p.care("learn")
         with self.assertRaises(ValueError):
             p.care("learn")
+        self.assertEqual(p.available_actions, [])
+        p.advance(5)
         self.assertIn("play", p.available_actions)
         p.advance(game.HOUR)
         self.assertTrue(p.sleeping and p.light_on)
@@ -170,11 +173,11 @@ class PetTests(unittest.TestCase):
         p.advance(game.HOUR / 2)
         p = game.Pet(**asdict(p))
         p.care("play", "2026-12-08")
-        self.assertAlmostEqual(p.happiness, 2.85)
+        self.assertAlmostEqual(p.happiness, 3)
         p.advance(game.HOUR)
         p.care("play", "2026-12-09")
         p.advance(1.5 * game.HOUR)
-        self.assertAlmostEqual(p.happiness, 7.55)
+        self.assertAlmostEqual(p.happiness, 7.7)
 
     def test_computer_session_and_thresholds(self):
         p = game.Pet(0, 4, game.DAY, hunger=9, happiness=9)
@@ -258,6 +261,41 @@ class PetTests(unittest.TestCase):
         self.assertIsNone(p.rope_target)
         self.assertEqual(p.rope_best, 52)
 
+    def test_game_pays_once_after_restart_and_keeps_care_separate(self):
+        p = game.Pet(0, 4, game.DAY, hunger=5, happiness=4, weight=2)
+        p.care("play")
+        p.advance(900)
+        self.assertEqual(p.weight, 2)
+        self.assertAlmostEqual(p.happiness, 4 - .075)
+        self.assertEqual(len(p.history), 1)
+        p.care("snack")
+        p = game.Pet(**asdict(p))
+        p.advance(1800)
+        self.assertEqual(len(p.history), 3)
+        self.assertEqual(p.history[0]["event"], "fängt an, am Computer zu spielen.")
+        self.assertEqual(p.history[-1]["event"], "hat am Computer gespielt.")
+        for key, delta in {"Glücklich": 2, "Gewicht": -.1, "Energie": -.5}.items():
+            self.assertAlmostEqual(p.history[-1]["changes"][key], delta)
+        self.assertAlmostEqual(p.weight, 2.2)
+        p.advance(1810)
+        self.assertAlmostEqual(p.weight, 2.2)
+
+    def test_learning_lock_survives_reload(self):
+        p = game.Pet(0, 4, game.DAY, happiness=8, hunger=5)
+        p.care("learn")
+        p = game.Pet(**asdict(p))
+        p.advance(4.99)
+        self.assertEqual(p.available_actions, [])
+        for action in (*game.CARE_ACTIONS, "rope", "jump"):
+            with self.assertRaises(ValueError):
+                p.care(action)
+        p.advance(5)
+        self.assertIn("learn", p.available_actions)
+        p.care("learn")
+        self.assertTrue(p.learning and p.lesson_warning)
+        p.advance(10)
+        self.assertTrue(p.lesson_warning and not p.learning)
+
     def test_time_event_totals(self):
         p = game.Pet(0, 4, game.DAY)
         p.advance(60)
@@ -297,6 +335,7 @@ class PetTests(unittest.TestCase):
         p.care("learn")
         self.assertFalse(p.ill)
         self.assertTrue(p.lesson_warning)
+        p.advance(p.updated_at + 5)
         p.care("learn")
         self.assertTrue(p.ill)
         self.assertFalse(p.lesson_warning)

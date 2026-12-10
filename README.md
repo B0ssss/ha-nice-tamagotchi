@@ -12,7 +12,7 @@ Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Update
 
 ## Dashboard
 
-1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.12.0`, Typ `module`).
+1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.13.0`, Typ `module`).
 2. Füge eine Karte **Nice Tamagotchi** hinzu. Wähle im visuellen Editor **Kompakt**, als Klickaktion **Link oder Bubble-Popup öffnen** und als Ziel `#tamagotchi`. Auch ein Dashboard-Pfad oder **Keine Aktion** sind möglich.
 3. Füge in derselben Ansicht eine **Bubble Card** vom Typ **Pop-up** hinzu und setze ihren Hash auf `#tamagotchi`. Füge darin eine **Nice Tamagotchi**-Karte hinzu und wähle im Editor **Detail**. Das [Dashboard-Beispiel](examples/dashboard.yaml) zeigt beide Karten für Bubble Card mit integrierter Kartenliste.
 
@@ -31,7 +31,7 @@ Mit dem Schalter **Feste feiern** im Editor der Detailkarte erscheint vom **1. b
 | Spielwert | Woran du ihn erkennst |
 | --- | --- |
 | Energie | Unter 3 Energie werden die Augen beim wachen Tier kleiner. Im Schlaf bleiben sie geschlossen. |
-| Disziplin | Jeder Punkt stellt ein Buch ins Regal. Bei 10 stehen alle zehn Bücher darin. |
+| Disziplin | Jeder begonnene Punkt stellt ein Buch ins Regal. Bei 0 bleibt es leer, über 9 stehen alle zehn Bücher darin. |
 | Glücklich | Das gerahmte Kleeblatt an der Wand füllt sich über zehn grüne Abschnitte. |
 | Leben | Das Herz unten links füllt sich von unten nach oben. Bei 0 bleibt der Umriss stehen. |
 | Hunger | Mit jedem Punkt steigt der Futterhaufen im Napf rechts vor dem Teppich. Bei 0 ist der Napf leer. |
@@ -79,8 +79,8 @@ Die Entwicklungszeit läuft im Schlaf weiter. Nach einem Neustart wird die verst
 | --- | --- |
 | Füttern | Hunger +2, Gewicht +0,1 kg. Nur bei Hunger unter 8,0. |
 | Snack geben | Hunger +1, Glücklich +2, Gewicht +0,3 kg. Leben bleibt gleich. Nur bei Hunger unter 9. |
-| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Alle drei Änderungen verteilen sich auf 30 Minuten. Erfordert positive Energie, Glücklich unter 9 und ein gesundes, waches Tier. |
-| Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Mülltüte. Nach der Opa-Phase entfernt ein Klick den Grabstein und startet mit einem neuen Ei. |
+| Spielen | Glücklich +2 (+3 beim Tagestrick), Energie −0,5, Gewicht −5 %. Die Energie sinkt laufend. Glücksgewinn und Gewichtsverlust werden beim Spielende einmalig nach der tatsächlichen Spielzeit gebucht. Erfordert positive Energie, Glücklich unter 9 und ein gesundes, waches Tier. |
+| Aufräumen | Entfernt den Haufen oder entsorgt die gepackte Papiertüte. Nach der Opa-Phase entfernt ein Klick den Grabstein und startet mit einem neuen Ei. |
 | Medizin geben | Bei Krankheit Leben +2, ab Disziplin 8 Leben +3 (maximal 10). Behandelt Krankheit durch Überlernen oder Kot. Bei 4 Lebenspunkten oder weniger ist das Haustier krank. Auch mit 0 Leben kann es sich mit Medizin erholen. |
 | Lernen | Disziplin +1, Energie −0,5, Glücklich zufällig −1 oder −2. Möglich bei mindestens 1 Energie, mindestens 3 Glücklich, unter 10 kg und unter 10 Disziplin. Die dritte Lektion innerhalb von 60 Minuten macht krank. |
 | Licht an oder aus | Licht aus legt das Haustier schlafen. Mit Licht an wacht es frühestens nach zwei Stunden auf. Nach erholsamem Schlaf kann es beim Aufwachen 1 Leben zurückgewinnen. |
@@ -100,7 +100,7 @@ Im Widget wächst die Körperbreite mit dem Gewicht. Bei **1 kg** ist das Tier a
 - Ein **Fieberthermometer im Mund** zeigt Krankheit an.
 - **Geschlossene Augen und drei zum Mund ausgerichtete Z** zeigen Schlaf an. Bei automatischem Schlaf durch leere Energie erscheint daneben ein Wecker. Sein Zeiger zählt die zweistündige Erholung rückwärts herunter. Nach einer Stunde zeigt er nach unten.
 - Das wache Tier grüßt zwischen 05:00 und 10:00 Uhr mit **„Moin“**, bis du zum ersten Mal in diesem Zeitfenster eine Pflegeaktion ausführst. Von 21:00 Uhr bis Mitternacht sagt es **„gn8“**. Es gilt die in Home Assistant eingestellte Zeitzone.
-- Ein **Buch in der Hand** in der Detailkarte bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
+- Ein **Buch an der Vorderkante des Teppichs** in der Detailkarte bedeutet, dass bereits zwei Lektionen in den letzten 60 Minuten liegen. Eine weitere Lektion macht das Tier krank. Sobald die ältere Lektion 60 Minuten zurückliegt, verschwindet das Buch.
 
 ### Energie und Disziplin-Vorteile
 
@@ -110,7 +110,7 @@ Bei gefülltem Hunger bleibt das Leben im Alltag stabil. Bei leerem Hunger verli
 
 | Disziplin | Vorteil |
 | --- | --- |
-| 5–7 | Pro neuem Haufen 25 % Chance, ihn nach einer Wachstunde selbst in eine Mülltüte zu packen. |
+| 5–7 | Pro neuem Haufen 25 % Chance, ihn nach einer Wachstunde selbst in eine Papiertüte zu packen. |
 | 8–10 | 50 % Chance aufs Selbstaufräumen. Die Tüte ist hygienisch und wartet auf **Aufräumen**. |
 | Ab 6 | Beim ersten Spiel des Tages (Home-Assistant-Zeitzone) zeigt das Tier einen Hüpfer und bekommt +3 Glücklich. |
 | Ab 8 | Medizin gibt +3 Leben bis maximal 10. |
@@ -132,7 +132,7 @@ Rechts im Zimmer steht ein Computer. Im Regal darüber zeigt jedes Buch einen Di
 
 Bei der Einrichtung und danach alle sieben Tage lädt Home Assistant die Gold-Auswahl des neuesten veröffentlichten Monats der Steam Top Monthly Releases samt offiziellen Spielgrafiken. Jede Runde zeigt einen zufälligen Titel auf dem Monitor. Bei einem Steam-Ausfall bleibt die letzte gespeicherte Auswahl verfügbar. Vor dem ersten erfolgreichen Abruf kann das Tier bereits ohne Spielgrafik spielen. Zwischen den Runden ist der Monitor aus.
 
-Unter **Letzte Ereignisse** steht bei neuen Einträgen hinter jeder Änderung der damalige Gesamtwert, etwa **Hunger −0,03 (8,47)**.
+**Letzte Ereignisse** zeigt die Uhrzeit ohne Datum und Nummerierung. Eine Computerrunde erhält einen Starteintrag und am Ende eine Abrechnung mit den spielbedingten Änderungen. Unter **Letzte Ereignisse** steht bei neuen Einträgen hinter jeder Änderung der damalige Gesamtwert, etwa **Hunger −0,03 (8,47)**.
 
 
 ### Direkt im Zimmer spielen und pflegen
@@ -141,4 +141,4 @@ Tippe auf Paul, wenn er Medizin braucht, auf den Napf zum Füttern oder auf ein 
 
 Das aufgerollte Seil rechts vom Fenster startet das Seilspringen. Tippe auf den Sprungbereich, wenn das Seil vollständig geöffnet und grün ist. Jeder Treffer zählt einen Punkt und beschleunigt das Seil. Ein zu früher oder verpasster Sprung beendet die Runde. Zehn Treffer bringen zusammen +0,2 Glücklich (höchstens +1 pro Runde), −0,2 Energie und −0,05 kg. Der normale Hunger läuft weiter. Der Rekord bleibt über neue Eier hinweg erhalten und steht im Bilderrahmen sowie als Sensor **Seilsprungrekord** zur Verfügung.
 
-Beim Lernen liest Paul fünf Sekunden lang. In ruhigen Wachphasen läuft er gelegentlich durch das Zimmer, schaut zum Regal oder Computer, gießt die Pflanze oder saugt etwa 20–30 Sekunden lang. Diese Bewegungen verändern keine Spielwerte. Beginn und Ende erscheinen im Debug-Protokoll.
+Beim Lernen liest Paul fünf Sekunden lang. Währenddessen sind Pflege- und Spielaktionen einschließlich des Lichtschalters auch über Home Assistant gesperrt. Nach der zweiten Lektion erscheint das Warnbuch erst am Ende der Animation auf dem Teppich. In ruhigen Wachphasen läuft er gelegentlich durch das Zimmer, schaut zum Regal oder Computer, gießt die Pflanze oder saugt etwa 20–30 Sekunden lang. Die sichtbare Detailkarte wählt etwa alle 30 Sekunden eine Zimmeranimation. Diese läuft nur im Widget und lässt alle Pflegeaktionen verfügbar.

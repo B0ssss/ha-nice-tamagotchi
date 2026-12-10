@@ -72,7 +72,7 @@ class PetSensor(SensorEntity):
             "rope_target": pet.rope_target,
             "rope_score": pet.rope_score,
             "rope_best": pet.rope_best,
-            "idle": pet.idle,
+            "learning": pet.learning,
             "learned_at": pet.learned_at,
             "playing_until": pet.playing_until,
             "game_id": pet.game_id,

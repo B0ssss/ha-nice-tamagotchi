@@ -5,7 +5,7 @@ from dataclasses import asdict, replace
 from datetime import timedelta
 from pathlib import Path
 from time import time
-from random import choice, random, uniform
+from random import choice
 from urllib.parse import urlsplit
 
 from homeassistant.components.lovelace import LOVELACE_DATA
@@ -50,7 +50,11 @@ class PetRuntime:
     def schedule(self):
         self.cancel()
         p = self.pet
-        deadlines = [p.idle_until, p.playing_until, p.rested_at, p.dirty_due]
+        deadlines = [p.playing_until, p.rested_at, p.dirty_due]
+        if p.learning:
+            deadlines.append(p.learned_at + 5)
+        if p.lesson_warning:
+            deadlines.append(sorted(p.lessons)[-2] + 3600)
         if p.active and p.play_gain:
             deadlines.append(p.updated_at + p.energy / 1.5 * 3600)
         if p.rope_target is not None:
@@ -65,14 +69,6 @@ class PetRuntime:
         async with self.lock:
             updated = replace(self.pet)
             updated.advance(time())
-            if (updated.active and not updated.sick and not updated.idle
-                    and updated.playing_until is None and updated.rope_target is None
-                    and updated.updated_at - (updated.last_care_at or 0) > 60 and random() < .08):
-                updated.idle = choice(("Spaziergang", "Spaziergang", "Regal ansehen",
-                                       "Computer ansehen", "Blumengießen", "Staubsaugen"))
-                duration = uniform(20, 30) if updated.idle == "Staubsaugen" else uniform(5, 10)
-                updated.idle_until = updated.updated_at + duration
-                updated.record(updated.idle + " begonnen")
             # Other time progresses from the last saved snapshot on restart.
             if updated.stage != self.pet.stage or updated.history != self.pet.history:
                 await self.store.async_save(asdict(updated))
@@ -88,7 +84,8 @@ class PetRuntime:
             updated.advance(now)
             if action == "light" and updated.light_on == light_on:
                 return
-            if action not in updated.available_actions and not (action == "light" and light_on is not None):
+            if updated.learning or (action not in updated.available_actions
+                                    and not (action == "light" and light_on is not None)):
                 raise HomeAssistantError(
                     translation_domain=DOMAIN, translation_key="action_unavailable"
                 )
@@ -148,6 +145,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool:
     store = _store(hass, entry)
     saved = await store.async_load()
     now = time()
+    if saved is not None:
+        saved.pop("idle", None)
+        saved.pop("idle_until", None)
     pet = Pet(**saved) if saved is not None else Pet.hatch_egg(now)
     pet.advance(now)
     await store.async_save(asdict(pet))

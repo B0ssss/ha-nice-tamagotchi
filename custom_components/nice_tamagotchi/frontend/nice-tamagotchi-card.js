@@ -79,6 +79,20 @@ function scenePoints(kind, points) {
   ).join("")}</div>`;
 }
 
+function paintPaperBag(ctx, x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  for (const [color, left, top, width, height] of [
+    ["#684129",0,1,11,12], ["#d9aa6d",1,2,9,10], ["#f3cf92",1,0,9,2],
+    ["#976f46",2,3,7,1], ["#694125",3,9,6,2], ["#694125",4,7,4,2], ["#694125",5,6,2,1],
+  ]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(left,top,width,height);
+  }
+  ctx.restore();
+}
+
 function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, values) {
   let c = canvas.getContext("2d");
   const rect = (x, y, w, h, color) => {
@@ -143,7 +157,7 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   rect(192, 10, 43, 15, "#423044");
   rect(188, 25, 50, 3, trim);
   const books = ["#718c88","#b39373","#b55767","#7973ab","#af795b"];
-  for (let i=0; i<Math.floor(values.discipline); i++) {
+  for (let i=0; i<Math.ceil(values.discipline); i++) {
     const h=10+i*3%5, x=193+i*4;
     rect(x,25-h,3,h,books[i%5]);
     rect(x,26-h,3,1,"#e4c7a6");
@@ -188,11 +202,16 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
   rect(11,84,3,13,wood); rect(34,84,3,13,wood);
   oval(117,96,59,9,"#49314e"); oval(117,95,57,8,"#c67b8b");
   oval(117,95,49,6,"#efab87"); oval(117,94,41,4,"#bf7889");
-  if (values.dirty || values.bag) {
-    const color = values.bag ? "#456661" : "#805437";
-    rect(90,95,8,3,color); rect(92,93,5,2,color); rect(93,91,2,2,color);
-    if (values.bag) rect(92,93,5,1,"#e7c56e");
+  if (values.bag) {
+    paintPaperBag(c, 88, 85);
+  } else if (values.dirty) {
+    rect(90,95,8,3,"#805437"); rect(92,93,5,2,"#805437"); rect(93,91,2,2,"#805437");
   }
+  if (values.warnBook) {
+    rect(129,98,15,5,"#5e3d65"); rect(130,97,6,4,"#ffe7b0");
+    rect(137,97,6,4,"#fff1c8"); rect(136,98,1,4,"#ab865c");
+  }
+  c.save(); c.translate(0,5);
   // A low bowl in the foreground. Each point adds one piece to the pile.
   oval(166,99,13,3,"#473345");
   rect(155,93,22,5,"#af5b47"); rect(157,98,18,2,"#824840");
@@ -207,6 +226,7 @@ function paintRoom(canvas, foreground, daylight, lamp, night, rain, christmas, v
     }
   });
 
+  c.restore();
   // Clip the fill to the heart, so fractional life also shows accurately.
   const heart = new Path2D("M 6 94 L 8 92 L 11 92 L 14 95 L 17 92 L 20 92 L 22 94 L 22 98 L 14 106 L 6 98 Z");
   c.fillStyle="#492c47"; c.fill(heart);
@@ -321,7 +341,7 @@ function paintPet(canvas, stage, sleeping, peeking, weight, tired, seated) {
 
 }
 
-function paintCareItems(ctx, stage, sick, book, peeking) {
+function paintCareItems(ctx, stage, sick) {
   if (stage === "egg" || stage === "ended") return;
   if (sick) {
     // Glass stem, red column and bulb at the right corner of the mouth.
@@ -333,16 +353,7 @@ function paintCareItems(ctx, stage, sick, book, peeking) {
     ctx.fillRect(21, 19, 4, 1);
     ctx.fillRect(24, 18, 2, 3);
   }
-  if (book) {
-    const y = peeking ? 19 : 21;
-    ctx.fillStyle = "#443251";
-    ctx.fillRect(3, y, 10, 5);
-    ctx.fillStyle = "#fff1bd";
-    ctx.fillRect(4, y, 3, 3);
-    ctx.fillRect(8, y, 4, 3);
-    ctx.fillStyle = PALETTES[stage][1];
-    ctx.fillRect(11, y + 2, 3, 2);
-  }
+
 }
 
 const ART = {
@@ -360,6 +371,49 @@ class NiceTamagotchiCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this.busy = new Set();
+    this.onVisibility = () => this.syncIdle();
+    this.observer = new IntersectionObserver(entries => {
+      this.inView = entries.at(-1).isIntersecting;
+      this.syncIdle();
+    });
+  }
+
+  connectedCallback() {
+    this.observeRoom();
+    document.addEventListener("visibilitychange", this.onVisibility);
+  }
+
+  disconnectedCallback() {
+    this.observer.disconnect();
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.inView = false;
+    this.syncIdle();
+  }
+
+  observeRoom() {
+    this.inView = false;
+    this.observer.disconnect();
+    this.syncIdle();
+    if (this.isConnected && this.detail) this.observer.observe(this.elements[".habitat"]);
+  }
+
+  syncIdle() {
+    const room = this.elements?.[".habitat"];
+    if (!room || !this.inView || document.hidden || !this.canIdle || !this.isConnected) {
+      clearInterval(this.idleInterval);
+      clearTimeout(this.idleEnd);
+      this.idleInterval = null;
+      if (room) delete room.dataset.idle;
+      return;
+    }
+    if (this.idleInterval) return;
+    this.idleInterval = setInterval(() => {
+      const events = ["Spaziergang","Regal ansehen","Computer ansehen","Blumengießen","Staubsaugen"];
+      const event = events[Math.floor(Math.random() * events.length)];
+      room.dataset.idle = event;
+      this.idleEnd = setTimeout(() => delete room.dataset.idle,
+        event === "Staubsaugen" ? 20000 + Math.random()*9000 : 5000 + Math.random()*5000);
+    }, 30000);
   }
 
   static getConfigElement() {
@@ -381,6 +435,7 @@ class NiceTamagotchiCard extends HTMLElement {
     this.roomKey = null;
     this.spriteKey = null;
     this.build();
+    this.observeRoom();
     this.update();
   }
 
@@ -403,6 +458,7 @@ class NiceTamagotchiCard extends HTMLElement {
     const pet = '<div class="sprite" aria-hidden="true"><canvas width="32" height="32"></canvas><i class="dream"><b>Z</b><b>Z</b><b>Z</b></i><strong class="bubble" hidden></strong><i class="alarm" hidden><i></i></i></div>';
     this.shadowRoot.innerHTML = `
       <style>
+        .debug ol {list-style:none;padding-inline-start:0}
         [hidden] { display: none !important; }
         ha-card { height: 100%; overflow: hidden; }
         .compact { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%;
@@ -508,10 +564,10 @@ class NiceTamagotchiCard extends HTMLElement {
         .target:disabled {pointer-events:none}
         .target:focus-visible {outline:2px solid #ffe4a8}
         .target[data-action=play] {left:76%;top:35%;width:22%;height:36%}
-        .target[data-action=feed] {left:63%;top:78%;width:13%;height:17%}
-        .target[data-action=clean] {left:35%;top:80%;width:8%;height:15%}
+        .target[data-action=feed] {left:63%;top:82.55%;width:13%;height:17%}
+        .target[data-action=clean] {left:35%;top:76%;width:8%;height:19%}
         .target[data-action=medicine] {inset:17% 18% 13%}
-        .target[data-action=rope] {left:32%;top:26%;width:10%;height:22%;color:#e1ad72}
+        .target[data-action=rope] {left:30%;top:26%;width:10%;height:22%;color:#e1ad72}
         .coil {display:block;width:48%;height:60%;margin:auto;border:2px solid currentColor;border-radius:48%;box-shadow:2px 0 #997453,-2px 0 #997453}
         .coil::after {content:"";position:absolute;bottom:5%;left:58%;height:30%;border-left:3px solid #bd7054;rotate:-18deg}
         .record {position:absolute;left:45%;top:6%;color:#ffdc91;background:#3c3246;border:2px solid #906850;padding:0 3px;font:bold .7rem monospace}
@@ -622,7 +678,7 @@ class NiceTamagotchiCard extends HTMLElement {
     const stage = available ? entity.state : "egg";
     const sleep = Boolean(attributes.sleeping);
     const status = [
-      !this.detail && STAGES[stage], sleep && "Schläft", attributes.lesson_warning && "Weitere Lektion macht krank", attributes.sick && "Krank", attributes.exhaustion_minutes > 0 && `Noch ${attributes.exhaustion_minutes} Min. Schlaf`, attributes.dirty && "Haufen", attributes.bag && "Mülltüte",
+      !this.detail && STAGES[stage], sleep && "Schläft", attributes.lesson_warning && "Weitere Lektion macht krank", attributes.sick && "Krank", attributes.exhaustion_minutes > 0 && `Noch ${attributes.exhaustion_minutes} Min. Schlaf`, attributes.dirty && "Haufen", attributes.bag && "Papiertüte",
     ].filter(Boolean);
     this.elements[".name"].textContent = [attributes.pet_name ?? "Tamagotchi",
       this.detail && available && STAGES[stage]].filter(Boolean).join(" · ");
@@ -669,11 +725,12 @@ class NiceTamagotchiCard extends HTMLElement {
         values[key] = Math.max(0, Math.min(10, Number(attributes[key]) || 0));
       }
       const habitat = this.elements[".habitat"];
-      habitat.dataset.idle = attributes.idle || "";
-      const learnLeft = (attributes.learned_at || 0) * 1000 + 5000 - Date.now();
-      habitat.classList.toggle("learning", learnLeft > 0);
-      clearTimeout(this.learnTimer);
-      if (learnLeft > 0) this.learnTimer = setTimeout(() => habitat.classList.remove("learning"), learnLeft);
+      const learning = Boolean(attributes.learning);
+      habitat.classList.toggle("learning", learning);
+      values.warnBook = Boolean(attributes.lesson_warning && !learning);
+      this.canIdle = available && stage !== "ended" && stage !== "egg" && !sleep &&
+        !learning && !attributes.sick && !attributes.playing_until && !attributes.rope_target && !this.busy.size;
+      this.syncIdle();
       this.shadowRoot.querySelector(".record").textContent = "🏆 " + (attributes.rope_best || 0);
       const jump = this.shadowRoot.querySelector(".target[data-action=jump]");
       if (attributes.rope_target && jump.dataset.target !== String(attributes.rope_target)) {
@@ -713,18 +770,17 @@ class NiceTamagotchiCard extends HTMLElement {
       canvas.parentElement.classList.toggle("asleep", sleep);
       paintPet(canvas, stage, sleep, this.minimal, attributes.weight ?? 1, tired, seated);
       paintWeather(canvas, stage, weather, this.detail, !this.detail && night && !sleep);
-      if (!this.detail && (attributes.dirty || attributes.bag)) {
+      if (!this.detail && attributes.bag) {
+        paintPaperBag(canvas.getContext("2d"), 23, 12, .75);
+      } else if (!this.detail && attributes.dirty) {
         const ctx = canvas.getContext("2d");
-        ctx.fillStyle = attributes.bag ? "#3d6261" : "#805437";
+        ctx.fillStyle = "#805437";
         ctx.fillRect(25, 18, 6, 3);
         ctx.fillRect(26, 16, 4, 2);
         ctx.fillRect(27, 14, 2, 2);
-        if (attributes.bag) {
-          ctx.fillStyle = "#e7c56e";
-          ctx.fillRect(26, 15, 4, 1);
-        }
+
       }
-      paintCareItems(canvas.getContext("2d"), stage, attributes.sick, this.detail && !seated && attributes.lesson_warning, this.minimal);
+      paintCareItems(canvas.getContext("2d"), stage, attributes.sick);
     }
     if (this.lastTrick != null && attributes.trick_at && this.lastTrick !== attributes.trick_at &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -739,11 +795,15 @@ class NiceTamagotchiCard extends HTMLElement {
       this.lastHistory = attributes.history;
       const rows = [...(attributes.history ?? [])].reverse().map(entry => {
         const row = document.createElement("li");
-        const time = new Date(entry.at * 1000).toLocaleString("de-DE");
-        const deltas = Object.entries(entry.changes).map(([key, value]) =>
-          key + " " + value.toLocaleString("de-DE", {signDisplay:"always", maximumFractionDigits:2}) +
-          (entry.totals?.[key] == null ? "" : " (" + entry.totals[key].toLocaleString("de-DE", {maximumFractionDigits:2}) + ")"));
-        row.textContent = [time, entry.event, ...deltas].join(" · ");
+        const time = new Date(entry.at * 1000).toLocaleTimeString("de-DE", {hour:"2-digit", minute:"2-digit", timeZone:this.homeAssistant?.config?.time_zone});
+        const deltas = Object.entries(entry.changes).map(([key, value]) => {
+          const unit = key === "Gewicht" ? " kg" : "";
+          return key + " " + value.toLocaleString("de-DE", {signDisplay:"always", maximumFractionDigits:2}) + unit +
+          (entry.totals?.[key] == null ? "" : " (" + entry.totals[key].toLocaleString("de-DE", {maximumFractionDigits:2}) + unit + ")");
+        });
+        const named = ["fängt an, am Computer zu spielen.", "hat am Computer gespielt."].includes(entry.event);
+        const event = named ? (attributes.pet_name || "Tamagotchi") + " " + entry.event : entry.event;
+        row.textContent = [time, event, ...deltas].join(" · ");
         return row;
       });
       log.replaceChildren(...rows);
