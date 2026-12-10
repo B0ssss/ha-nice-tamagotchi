@@ -76,6 +76,8 @@ class Pet:
     play_gain: float = 0  # Zero for existing sessions already rewarded on 0.11.
     play_weight: float = 0
     rope_target: float | None = None
+    hourly_changes: dict = field(default_factory=dict)
+    rope_changes: dict = field(default_factory=dict)
     rope_score: int = 0
     rope_best: int = 0
     learned_at: float | None = None
@@ -141,7 +143,9 @@ class Pet:
 
     def stop_rope(self):
         if self.rope_target is not None:
-            self.record(f"Seilspringen beendet ({self.rope_score})")
+            unit = "Sprung" if self.rope_score == 1 else "Sprünge"
+            self.record_changes(f"Seilspringen beendet ({self.rope_score} {unit})", self.rope_changes)
+            self.rope_changes = {}
             self.rope_target = None
 
     def stop_playing(self):
@@ -173,20 +177,25 @@ class Pet:
         return {key: getattr(self, key) for key in LABELS}
 
     def record(self, name, before=None):
-        changes = {LABELS[key]: getattr(self, key) - value
-                   for key, value in (before or {}).items() if getattr(self, key) != value}
-        if name == "Zeit" and not changes:
-            return
-        history = self.history
-        if name == "Zeit" and history and history[-1]["event"] == name:
-            previous = history[-1]
-            if previous["at"] // HOUR == self.updated_at // HOUR:
-                for key, delta in previous["changes"].items():
-                    changes[key] = changes.get(key, 0) + delta
-                history = history[:-1]
-        totals = {label: getattr(self, key) for key, label in LABELS.items() if label in changes}
-        self.history = [*history[-9:], {"at": self.updated_at, "event": name,
-                                       "changes": changes, "totals": totals}]
+        self.record_changes(name, self.stat_changes(before or {}))
+
+    def stat_changes(self, before):
+        return {key: getattr(self, key) - old for key, old in before.items()
+                if getattr(self, key) != old}
+
+    def record_changes(self, name, changes):
+        entry = {"at": self.updated_at, "event": name,
+                 "changes": {LABELS[key]: delta for key, delta in changes.items()},
+                 "totals": {LABELS[key]: getattr(self, key) for key in changes}}
+        self.history = [*self.history[-9:], entry]
+
+    @staticmethod
+    def accumulate(previous, changes):
+        # Runtime snapshots are shallow copies. Keep pending deltas copy-on-write.
+        result = previous.copy()
+        for key, delta in changes.items():
+            result[key] = result.get(key, 0) + delta
+        return result
 
     @classmethod
     def hatch_egg(cls, now):
@@ -221,7 +230,7 @@ class Pet:
         if self.stage == len(STAGES) - 1:
             return ["clean", "new_egg"]
         if self.sleeping:
-            return ["light"]
+            return ["light", "clean"] if self.dirty or self.bag else ["light"]
         actions = ["light"]
         if self.hunger < 8:
             actions.append("feed")
@@ -271,7 +280,8 @@ class Pet:
             # Older saves did not store the time when droppings appeared.
             self.dirty_due = self.updated_at + uniform(5, 6) * HOUR
         while self.updated_at < until:
-            end = until
+            hour_end = (self.updated_at // HOUR + 1) * HOUR
+            end = min(until, hour_end) if self.active or self.hourly_changes else until
             if self.rope_target is not None:
                 end = min(end, self.rope_target + 0.35)
             if self.playing_until is not None:
@@ -288,7 +298,6 @@ class Pet:
                     end = min(end, self.updated_at + hours_to_sickness * HOUR)
                 if self.packing_left is not None:
                     end = min(end, self.updated_at + self.packing_left)
-                end = min(end, (self.updated_at // HOUR + 1) * HOUR)
                 if self.digestion_left is not None:
                     end = min(end, self.updated_at + self.digestion_left)
             elapsed = end - self.updated_at
@@ -310,8 +319,11 @@ class Pet:
                         loss = min(self.discipline - lower, remaining * rate)
                         self.discipline -= loss
                         remaining = max(0, remaining - loss / rate)
-                if self.playing_until is None:
-                    self.record("Zeit", before)
+                deltas = self.stat_changes(before)
+                if self.play_gain:
+                    # The computer summary accounts for the additional energy cost.
+                    deltas["energy"] = deltas.get("energy", 0) + hours
+                self.hourly_changes = self.accumulate(self.hourly_changes, deltas)
                 if self.packing_left is not None:
                     self.packing_left -= elapsed
                     if self.packing_left < 0.000001:
@@ -341,6 +353,9 @@ class Pet:
             if self.rope_target is not None and (end >= self.rope_target + .35 or self.sick):
                 self.stop_rope()
             self.finish_rest()
+            if end == hour_end and self.hourly_changes:
+                self.record_changes("Zeit", self.hourly_changes)
+                self.hourly_changes = {}
 
     def care(self, action, local_day=None, game_id=None):
         """Apply one available action."""
@@ -373,6 +388,7 @@ class Pet:
                 self.play_gain = 3 if trick else 2
                 self.play_weight = self.weight
             case "rope":
+                self.rope_changes = {}
                 self.rope_score = 0
                 self.rope_target = self.updated_at + 2
             case "jump":
@@ -418,6 +434,9 @@ class Pet:
             self.energy = stat(self.energy - 0.5)
         if not was_sick and self.sick:
             self.energy = min(self.energy, 2)
-        self.record(event, before)
+        if action == "jump":
+            self.rope_changes = self.accumulate(self.rope_changes, self.stat_changes(before))
+        elif action != "rope":
+            self.record(event, before)
         if self.energy == 0:
             self.sleep()

@@ -298,11 +298,50 @@ class PetTests(unittest.TestCase):
 
     def test_time_event_totals(self):
         p = game.Pet(0, 4, game.DAY)
-        p.advance(60)
-        p.advance(120)
+        for minute in range(1, 60):
+            p.advance(minute * 60)
+            self.assertEqual(p.history, [])
+        p.hunger = 7
+        p.care("feed")
+        p = game.Pet(**asdict(p))
+        p.advance(game.HOUR)
+        self.assertEqual([e["event"] for e in p.history], ["Gefüttert", "Zeit"])
         event = p.history[-1]
-        self.assertAlmostEqual(event["changes"]["Hunger"], -2 / 60)
-        self.assertAlmostEqual(event["totals"]["Hunger"], 10 - 2 / 60)
+        self.assertAlmostEqual(event["changes"]["Hunger"], -1)
+        self.assertAlmostEqual(event["totals"]["Hunger"], 9 - 1 / 60)
+        p.advance(3 * game.HOUR)
+        self.assertEqual([e["at"] for e in p.history if e["event"] == "Zeit"],
+                         [game.HOUR, 2 * game.HOUR, 3 * game.HOUR])
+
+    def test_clean_during_sleep_and_flush_pending_hour(self):
+        for bag in (False, True):
+            p = game.Pet(0, 4, game.DAY, dirty=not bag, bag=bag, dirty_due=7200)
+            p.advance(600)
+            p.care("light")
+            rest = p.rested_at
+            p.care("clean")
+            self.assertFalse(p.bag or p.dirty)
+            self.assertIsNone(p.dirty_due)
+            self.assertTrue(p.sleeping)
+            self.assertEqual(rest, p.rested_at)
+            p.advance(game.HOUR)
+            self.assertAlmostEqual(p.history[-1]["changes"]["Energie"], -.5 / 6)
+
+    def test_rope_logs_only_final_actual_deltas(self):
+        p = game.Pet(0, 4, game.DAY, happiness=5, hunger=5)
+        p.care("rope")
+        for _ in range(3):
+            p.advance(p.rope_target)
+            p.care("jump")
+        self.assertEqual(p.history, [])
+        p.care("snack")
+        p = game.Pet(**asdict(p))
+        p.advance(p.rope_target + 1)
+        self.assertEqual([e["event"] for e in p.history], ["Snack", "Seilspringen beendet (3 Sprünge)"])
+        entry = p.history[-1]
+        for key, delta in {"Glücklich": .06, "Gewicht": -.015, "Energie": -.06}.items():
+            self.assertAlmostEqual(entry["changes"][key], delta)
+        self.assertEqual(entry["totals"]["Gewicht"], p.weight)
 
     def test_sleep_bonus_and_cooldown_survive_restart(self):
         p = game.Pet(0, 4, 15 * game.DAY, hunger=5, life=8.5)

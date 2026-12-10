@@ -400,6 +400,7 @@ class NiceTamagotchiCard extends HTMLElement {
   syncIdle() {
     const room = this.elements?.[".habitat"];
     if (!room || !this.inView || document.hidden || !this.canIdle || !this.isConnected) {
+      this.walkAnimation?.cancel();
       clearInterval(this.idleInterval);
       clearTimeout(this.idleEnd);
       this.idleInterval = null;
@@ -408,11 +409,29 @@ class NiceTamagotchiCard extends HTMLElement {
     }
     if (this.idleInterval) return;
     this.idleInterval = setInterval(() => {
-      const events = ["Spaziergang","Regal ansehen","Computer ansehen","Blumengießen","Staubsaugen"];
+      const events = ["Spaziergang","Regal ansehen","Computer ansehen","Blumengießen","Staubsaugen","Ausflug"];
       const event = events[Math.floor(Math.random() * events.length)];
       room.dataset.idle = event;
-      this.idleEnd = setTimeout(() => delete room.dataset.idle,
-        event === "Staubsaugen" ? 20000 + Math.random()*9000 : 5000 + Math.random()*5000);
+      let duration = 5000 + Math.random() * 5000;
+      const sprite = room.querySelector(".sprite");
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (event === "Spaziergang" || event === "Staubsaugen") {
+        duration = event === "Staubsaugen" ? 24000 : 18000;
+        if (!reduced) this.walkAnimation = sprite.animate([
+          {translate:"0 0"}, {translate:"-40% 8%"}, {translate:"0 4%"},
+          {translate:"40% 0"}, {translate:"0 0"}
+        ], {duration, easing:"ease-in-out"});
+      } else if (event === "Ausflug") {
+        const outside = 6000 + Math.random() * 2000;
+        duration = 12000 + outside;
+        if (!reduced) this.walkAnimation = sprite.animate([
+          {translate:"0 0",offset:0}, {translate:"-6% 8%",offset:1500/duration},
+          {translate:"-220% 8%",offset:6000/duration},
+          {translate:"-220% 8%",offset:(6000+outside)/duration},
+          {translate:"-6% 8%",offset:1-1500/duration}, {translate:"0 0",offset:1}
+        ], {duration});
+      }
+      this.idleEnd = setTimeout(() => delete room.dataset.idle, duration);
     }, 30000);
   }
 
@@ -513,7 +532,7 @@ class NiceTamagotchiCard extends HTMLElement {
         .habitat { position:relative; isolation:isolate; display:grid; place-items:end center;
           aspect-ratio:24/11; padding:0; overflow:hidden; border:1px solid #62506c; }
         .room { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
-        .habitat .sprite { width:auto; height:80%; aspect-ratio:1; }
+        .habitat .sprite { z-index:1; pointer-events:none; width:auto; height:80%; aspect-ratio:1; }
         .foreground, .monitor { position:absolute; pointer-events:none; }
         .foreground { inset:0; }
         .monitor { left:77.5%; top:38.18%; width:18.75%; height:24.55%; object-fit:contain; background:#161924; }
@@ -556,8 +575,6 @@ class NiceTamagotchiCard extends HTMLElement {
         .habitat[data-idle="Blumengießen"] .sprite {translate:-65% 0}
         .habitat[data-idle="Blumengießen"] .sprite::after {content:"";position:absolute;left:8%;bottom:32%;width:17%;height:13%;background:#78a397;border-radius:20% 20% 35% 35%;box-shadow:-.22em -.12em 0 -.03em #78a397,.22em -.08em 0 -.04em #456d67;rotate:-18deg}
         .habitat[data-idle="Staubsaugen"] .sprite::after {content:"";position:absolute;left:14%;bottom:18%;width:18%;height:5%;background:#726c93;box-shadow:4px -3px #8f899a;transform:rotate(-12deg)}
-        .habitat[data-idle="Spaziergang"] .sprite,.habitat[data-idle="Staubsaugen"] .sprite {animation:walk 3s alternate infinite}
-        @keyframes walk {from {translate:-35% 0} to {translate:40% 0}}
         .habitat[data-idle$="ansehen"] .sprite {translate:25% 0;rotate:4deg}
         .habitat.learning .sprite::after {content:"📖";position:absolute;left:40%;bottom:18%;animation:sway .55s infinite alternate}
         .target {position:absolute;z-index:2;background:transparent;border:0;padding:0;cursor:pointer}
@@ -566,8 +583,9 @@ class NiceTamagotchiCard extends HTMLElement {
         .target[data-action=play] {left:76%;top:35%;width:22%;height:36%}
         .target[data-action=feed] {left:63%;top:82.55%;width:13%;height:17%}
         .target[data-action=clean] {left:35%;top:76%;width:8%;height:19%}
+        .target[data-action=medicine]:enabled {pointer-events:auto}
         .target[data-action=medicine] {inset:17% 18% 13%}
-        .target[data-action=rope] {left:30%;top:26%;width:10%;height:22%;color:#e1ad72}
+        .target[data-action=rope] {z-index:0;left:30%;top:26%;width:10%;height:22%;color:#e1ad72}
         .coil {display:block;width:48%;height:60%;margin:auto;border:2px solid currentColor;border-radius:48%;box-shadow:2px 0 #997453,-2px 0 #997453}
         .coil::after {content:"";position:absolute;bottom:5%;left:58%;height:30%;border-left:3px solid #bd7054;rotate:-18deg}
         .record {position:absolute;left:45%;top:6%;color:#ffdc91;background:#3c3246;border:2px solid #906850;padding:0 3px;font:bold .7rem monospace}
