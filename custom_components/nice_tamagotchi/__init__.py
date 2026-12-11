@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, FRONTEND_URL
 from .game import Pet
+from .rules import load_rules
 from .steam import SteamLibrary, art_dir
 
 PLATFORMS = (Platform.SENSOR, Platform.BUTTON, Platform.SWITCH)
@@ -49,20 +50,9 @@ class PetRuntime:
 
     def schedule(self):
         self.cancel()
-        p = self.pet
-        deadlines = [p.playing_until, p.rested_at, p.dirty_due]
-        if p.learning:
-            deadlines.append(p.learned_at + 5)
-        if p.lesson_warning:
-            deadlines.append(sorted(p.lessons)[-2] + 3600)
-        if p.active and p.play_gain:
-            deadlines.append(p.updated_at + p.energy / 1.5 * 3600)
-        if p.rope_target is not None:
-            deadlines.append(p.rope_target + .35)
-        future = [t for t in deadlines if t is not None and t > p.updated_at]
-        if future:
-            self.cancel_timer = async_call_later(self.hass, max(.01, min(future) - time()), self.tick)
-
+        deadline = self.pet.next_deadline()
+        if deadline is not None:
+            self.cancel_timer = async_call_later(self.hass, max(.01, deadline - time()), self.tick)
 
     async def tick(self, _now):
         """Advance the clock during normal operation."""
@@ -119,6 +109,7 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
     await hass.async_add_executor_job(lambda: artwork.mkdir(parents=True, exist_ok=True))
     await hass.http.async_register_static_paths(
         [StaticPathConfig(FRONTEND_URL, str(path), cache_headers=False),
+         StaticPathConfig("/nice_tamagotchi/graphics.js", str(path.with_name("graphics.js")), cache_headers=False),
          StaticPathConfig("/nice_tamagotchi/art", str(artwork), cache_headers=True)]
     )
     resources = hass.data[LOVELACE_DATA].resources
@@ -142,6 +133,8 @@ async def async_setup(hass: HomeAssistant, _config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool:
     """Restore a pet and start its clock."""
+    override = Path(hass.config.path("nice_tamagotchi.yaml"))
+    Pet.rules = await hass.async_add_executor_job(load_rules, override)
     store = _store(hass, entry)
     saved = await store.async_load()
     now = time()

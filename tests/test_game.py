@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from dataclasses import asdict
 from pathlib import Path
@@ -12,6 +13,67 @@ SPEC = importlib.util.spec_from_file_location("nice_tamagotchi_game", GAME_PATH)
 game = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = game
 SPEC.loader.exec_module(game)
+RULE_SPEC = importlib.util.spec_from_file_location("nice_tamagotchi_rules", GAME_PATH.with_name("rules.py"))
+rules_module = importlib.util.module_from_spec(RULE_SPEC)
+RULE_SPEC.loader.exec_module(rules_module)
+game.Pet.rules = rules_module.load_rules()
+
+
+class ConfiguredRulesTests(unittest.TestCase):
+    def overrides(self, text):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "nice_tamagotchi.yaml"
+        path.write_text(text, encoding="utf-8")
+        rules = rules_module.load_rules(path)
+        setting = patch.object(game.Pet, "rules", rules)
+        setting.start()
+        self.addCleanup(setting.stop)
+        return rules
+
+    def test_partial_overrides_and_new_egg(self):
+        rules = self.overrides("stats: {initial_life: 7}\nhunger_per_awake_hour: {baby: 0}")
+        p = game.Pet.hatch_egg(0)
+        self.assertEqual(p.life, 7)
+        self.assertEqual(rules.hunger_per_awake_hour.child, 1.5)
+        p.advance(p.deadline + game.HOUR)
+        self.assertEqual(p.hunger, 10)
+        self.assertAlmostEqual(p.happiness, 9.7)
+
+    def test_custom_rope_and_lesson_deadlines(self):
+        self.overrides("rope: {initial_interval_seconds: 3, tolerance_seconds: 0.6}\n"
+                       "learn: {duration_seconds: 8, sickness_lessons: 2, window_minutes: 5}")
+        p = game.Pet(0, 4, game.DAY, happiness=7)
+        p.care("rope")
+        self.assertEqual(p.next_deadline(), 3.6)
+        p.advance(2.5)
+        p.care("jump")
+        self.assertEqual(p.rope_score, 1)
+        p.advance(p.next_deadline())
+        p.care("learn")
+        self.assertEqual(p.next_deadline(), p.learned_at + 8)
+        p.advance(p.next_deadline())
+        self.assertFalse(p.learning)
+        self.assertEqual(p.next_deadline(), p.learned_at + 300)
+
+    def test_zero_rewards_and_configured_cost_survive_restore(self):
+        self.overrides("play: {duration_minutes: 10, extra_energy_per_hour: 3, happiness_per_hour: 0}\n"
+                       "awake: {energy_loss_per_hour: 0, happiness_loss_per_hour: 0}")
+        p = game.Pet(0, 4, game.DAY, happiness=5)
+        p.care("play")
+        p.advance(180)
+        p = game.Pet(**asdict(p))
+        p.advance(600)
+        self.assertIsNone(p.playing_until)
+        self.assertEqual(p.happiness, 5)
+        self.assertAlmostEqual(p.energy, 9.5)
+
+    def test_invalid_overrides_rejected(self):
+        for text in ("rope: {typo: 2}", "learn: {duration_seconds: false}",
+                     "stage_hours: {baby: [8, 3]}", "rope: {initial_interval_seconds: 0}",
+                     "awake: {discipline_bands: [[3, 0.1]]}", "feed: {hunger_gain: .nan}"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.overrides(text)
 
 
 class PetTests(unittest.TestCase):

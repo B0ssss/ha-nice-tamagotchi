@@ -12,7 +12,7 @@ Der Marketplace zeigt neu verfügbare Versionen unter **Einstellungen → Update
 
 ## Dashboard einrichten
 
-1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.14.0`, Typ `module`).
+1. Bei über die Oberfläche verwalteten Ressourcen trägt die Integration ihr JavaScript-Modul automatisch ein. Bei Updates setzt sie die neue Version in der Ressourcen-URL. Lade ein bereits geöffnetes Dashboard nach dem Neustart einmal neu. Verwaltet dein Dashboard Ressourcen per YAML, pflege dort den Eintrag selbst (für diese Version `/nice_tamagotchi/nice-tamagotchi-card.js?v=0.15.0`, Typ `module`).
 2. Füge eine Karte **Nice Tamagotchi** hinzu. Wähle im visuellen Editor **Kompakt**, als Klickaktion **Link oder Bubble-Popup öffnen** und als Ziel `#tamagotchi`. Auch ein Dashboard-Pfad oder **Keine Aktion** sind möglich.
 3. Füge in derselben Ansicht eine **Bubble Card** vom Typ **Pop-up** hinzu und setze ihren Hash auf `#tamagotchi`. Füge darin eine **Nice Tamagotchi**-Karte hinzu und wähle im Editor **Detail**. Das [Dashboard-Beispiel](examples/dashboard.yaml) zeigt beide Karten für Bubble Card mit integrierter Kartenliste.
 
@@ -149,9 +149,27 @@ Im Editor der Detailkarte öffnet **Debug-Protokoll anzeigen** die Liste der let
 - **Computer** meldet den Start und die Abrechnung am Ende der Runde.
 - **Seilspringen** meldet nur das Ende mit der Trefferzahl und den gesamten sprungbedingten Änderungen an Glücklich, Energie und Gewicht.
 
+## Spielwerte anpassen
+
+Die vollständigen Standardwerte stehen in [game_rules.yaml](custom_components/nice_tamagotchi/game_rules.yaml). Für eigene Einstellungen lege im Home-Assistant-Konfigurationsordner neben der `configuration.yaml` die Datei `nice_tamagotchi.yaml` an. Du kannst einzelne Felder überschreiben. Eine angegebene Liste ersetzt die jeweilige Standardliste vollständig. Beispiel:
+
+```yaml
+hunger_per_awake_hour:
+  baby: 1.5
+learn:
+  duration_seconds: 8
+play:
+  duration_minutes: 20
+rope:
+  initial_interval_seconds: 2.5
+  tolerance_seconds: 0.4
+```
+
+Lade nach Änderungen den Integrationseintrag neu oder starte Home Assistant neu. Die Integration liest die Datei beim Laden ein. Unbekannte Schlüssel oder ungültige Werte führen zu einem Einrichtungsfehler. Startwerte gelten für neue Eier. Beim Laden vorhandener Spielstände begrenzt das konfigurierte Maximum die fünf Spielwerte. Die Zahlen in den Spielbeschreibungen entsprechen den Standardwerten.
+
 ## Entwicklung
 
-Die Spielregeln lassen sich ohne Home Assistant testen.
+Die Spielregeltests benötigen Python und PyYAML.
 
 ```sh
 python -m unittest discover -s tests -v
